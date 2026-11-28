@@ -1,8 +1,10 @@
 //
 // Display kicker for the command-mode panel, run by a spare CPU core after
 // ExitBootServices (PSCI CPU_ON, MMU and caches off): every 20 ms write
-// CTL_START on CTL0/CTL1 when they are in command mode. Position independent;
-// the DXE copies [H1KickerStart, H1KickerEnd) into reserved memory.
+// CTL_START on CTL0/CTL1 when they are in command mode. Bring-up: every 25
+// kicks (0.5 s) toggle a 64x64 square at the top-left of the XRGB8888 GOP
+// buffer, so a blinking square proves the core is alive. Position
+// independent; the DXE copies [H1KickerStart, H1KickerEnd) into reserved memory.
 //
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 //
@@ -16,6 +18,8 @@ GCC_ASM_EXPORT (H1KickerEnd)
 ASM_PFX (H1KickerStart):
   ldr   x1, 9f                  // CTL0 base
   mov   w7, #1
+  mov   x9, #0                  // kick counter
+  mov   x10, #0                 // square colour
   mrs   x2, cntpct_el0
 1:
   isb
@@ -26,6 +30,25 @@ ASM_PFX (H1KickerStart):
   b.lo  1b
   mov   x2, x3
 
+  add   x9, x9, #1
+  cmp   x9, #25
+  b.lo  4f
+  mov   x9, #0
+  mvn   x10, x10                // toggle white / black
+  ldr   x11, 11f                // framebuffer
+  mov   x12, #64                // rows
+3:
+  mov   x13, x11
+  mov   x14, #32                // 64 pixels = 32 x 8 bytes
+5:
+  str   x10, [x13], #8
+  subs  x14, x14, #1
+  b.ne  5b
+  ldr   x15, 12f                // stride 1440 * 4
+  add   x11, x11, x15
+  subs  x12, x12, #1
+  b.ne  3b
+4:
   ldr   w6, [x1, #0x14]         // CTL0 OP_MODE
   tbz   w6, #17, 2f
   str   w7, [x1, #0x1c]         // CTL0 START
@@ -39,4 +62,6 @@ ASM_PFX (H1KickerStart):
 .p2align 3
 9:  .quad 0x00902000
 10: .quad 384000
+11: .quad 0x83401000
+12: .quad 5760
 ASM_PFX (H1KickerEnd):
