@@ -11,7 +11,9 @@
   #
   # Timer
   #
-  USE_PHYSICAL_TIMER                         = 1
+  # Virtual timer (CNTV, INTID 27), as Linux uses on 8996: the first physical
+  # timer interrupt hung the board under the Qualcomm hypervisor.
+  USE_PHYSICAL_TIMER                         = 0
 
   #
   # KEP
