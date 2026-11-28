@@ -33,7 +33,8 @@ OnWdtBark (
           SystemContext.SystemContextAArch64->ELR, SystemContext.SystemContextAArch64->SPSR,
           SystemContext.SystemContextAArch64->SP, SystemContext.SystemContextAArch64->LR,
           mBeat, mInNotify, Dbg[0], Dbg[1], Dbg[2], Dbg[3]));
-  MmioWrite32 (0x09830004, 1);            // pet
+  // No pet here: the bite a few seconds later must reset the board, so the
+  // combo shim boots TWRP and this log can be read.
   mHw->EndOfInterrupt (mHw, Source);
 }
 
