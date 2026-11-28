@@ -10,6 +10,8 @@
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
 #include <Library/IoLib.h>
+#include <Library/CacheMaintenanceLib.h>
+#include <MdpKick.h>
 #include <Library/ArmLib.h>
 #include <Protocol/HardwareInterrupt.h>
 #include <RamoopsLog.h>
@@ -120,7 +122,31 @@ OnReadyToBoot (
 #ifdef H1_STOP_BEFORE_OS
   DEBUG ((DEBUG_ERROR, "BringupMarker: diagnostic build, not starting the OS: kicker kicks %lu, CTL0/1 OP_MODE seen by kicker 0x%x/0x%x\n",
           *(volatile UINT64 *)(UINTN)0xC00FF300, *(volatile UINT32 *)(UINTN)0xC00FF320, *(volatile UINT32 *)(UINTN)0xC00FF324));
-  gBS->Stall (20 * 1000 * 1000);   // time to look at the panel
+  {
+    // 1) Did the kicker's framebuffer writes reach DRAM? (bottom-right block)
+    UINTN   Block = 0x83401000 + (2560 - 256) * 5760 + (1440 - 256) * 4;
+    UINTN   Round;
+
+    for (Round = 0; Round < 3; Round++) {
+      InvalidateDataCacheRange ((VOID *)Block, 64);
+      DEBUG ((DEBUG_ERROR, "BringupMarker: block pixel 0x%08x (kicks %lu)\n",
+              MmioRead32 (Block), *(volatile UINT64 *)(UINTN)0xC00FF300));
+      gBS->Stall (300 * 1000);
+    }
+
+    // 2) 10 s of CPU0 kicks (50 ms apart) while the kicker keeps drawing
+    DEBUG ((DEBUG_ERROR, "BringupMarker: CPU0 kicks the panel for 10 s now\n"));
+    *(volatile UINT64 *)MDP_AUTOREFRESH_FLAG = 0;
+    for (Round = 0; Round < 200; Round++) {
+      MdpKickCommandModeFrame ();
+      gBS->Stall (50 * 1000);
+    }
+
+    *(volatile UINT64 *)MDP_AUTOREFRESH_FLAG = 1;
+    DEBUG ((DEBUG_ERROR, "BringupMarker: CPU0 kicks stopped, 10 s of kicker only\n"));
+    gBS->Stall (10 * 1000 * 1000);
+  }
+
   OnAutoReboot (NULL, NULL);
 #endif
 
