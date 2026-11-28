@@ -8,15 +8,16 @@
 requires_kernel_header = true
 # LG aboot: stock Image header value (Silicium default would be FD_BASE)
 text_offset            = 0x80000
-# 2^12: the payload starts one page after the shim. MSM8996 LK ignores the
-# header's kernel address and loads 64-bit kernels at its own
-# ABOOT_FORCE_KERNEL64_ADDR = 0x80080000, so the FD runs in place at
-# 0x80081000 (diag: a copy onto 0x80009000 overwrote the running shim).
+# MSM8996 LK ignores the header's kernel address and loads 64-bit kernels at
+# ABOOT_FORCE_KERNEL64_ADDR = 0x80080000. The image actually flashed is the
+# combo from tools/make-combo.py: TWRP Image at 0x80080000, shim at
+# 0x81A80000, this FD in place at 0x81A81000. (Mu-h1.img from build_uefi.py
+# is not used.)
 payload_align          = 12
 
 # Must match "UEFI FD" in h1Pkg/Library/MemoryMapLib
 [uefi_fd]
-base = 0x80081000
+base = 0x81A81000
 size = 0x400000
 
 [boot_image_kernel]

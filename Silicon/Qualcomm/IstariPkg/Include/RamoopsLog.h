@@ -72,8 +72,10 @@ RamoopsWrite (
     }
   }
 
-  Hdr->Start = Pos;
+  // Two aligned 32-bit stores (Start is at +4: a 64-bit store would be
+  // unaligned, which faults while the MMU is off).
   Hdr->Size  = Size;
+  Hdr->Start = Pos;
 }
 
 STATIC inline

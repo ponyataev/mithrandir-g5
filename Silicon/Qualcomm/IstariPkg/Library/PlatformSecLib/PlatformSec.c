@@ -204,6 +204,35 @@ MdpConvertTo32bpp (
   }
 }
 
+//
+// Bring-up: hang detector + post-mortem log.
+//
+// APSS WDT (msm-watchdog v2, 32768 Hz): WDT0_RST +0x4, WDT0_EN +0x8,
+// BARK +0x10, BITE +0x14. A bite is a warm reset, DRAM (and so the ramoops
+// log) survives it; the next boot shows the previous log on screen.
+//
+#define UEFI_RUN_FLAG_ADDR   0xC00FF000          // LG ramoops_region (1 MiB, no-map), above the 0x80000 ramoops uses
+#define UEFI_RUN_FLAG_MAGIC  0x214E555249464555ULL  // "UEFIRUN!"
+#define APSS_WDT_BASE        0x09830000
+#define WDT_RST              0x04
+#define WDT_EN               0x08
+#define WDT_BARK             0x10
+#define WDT_BITE             0x14
+#define WDT_HZ               32768
+
+STATIC
+VOID
+ArmHangWatchdog (
+  IN UINT32  Seconds
+  )
+{
+  MmioWrite32 (APSS_WDT_BASE + WDT_EN, 0);
+  MmioWrite32 (APSS_WDT_BASE + WDT_BARK, Seconds * WDT_HZ);
+  MmioWrite32 (APSS_WDT_BASE + WDT_BITE, (Seconds + 5) * WDT_HZ);
+  MmioWrite32 (APSS_WDT_BASE + WDT_RST, 1);
+  MmioWrite32 (APSS_WDT_BASE + WDT_EN, 1);
+}
+
 VOID
 PlatformInitialize (
   VOID
@@ -225,12 +254,21 @@ PlatformInitialize (
     }
   }
 
-  // New log for this boot (survives the reset, TWRP: /sys/fs/pstore/console-ramoops)
+  DisableWatchDogTimer ();
+
+  // Tell the combo shim that UEFI is running: if this boot dies and the
+  // board warm-resets, the shim boots the bundled TWRP kernel instead, and
+  // TWRP shows this log in /sys/fs/pstore/console-ramoops.
+  *(volatile UINT64 *)(UINTN)UEFI_RUN_FLAG_ADDR = UEFI_RUN_FLAG_MAGIC;
+
+  // New log for this boot (survives a warm reset)
   RamoopsReset ();
   RamoopsWriteString ("IstariSEC: entered, x0/dtb not kept\n");
 
-  DisableWatchDogTimer ();
-  RamoopsWriteString ("IstariSEC: watchdog off\n");
+  // Hang detector: no petting anywhere, so a stuck boot bites in ~35 s and
+  // the next boot shows this log. TODO: stop it once BDS is reached.
+  ArmHangWatchdog (30);
+  RamoopsWriteString ("IstariSEC: hang watchdog armed (30 s bark, 35 s bite)\n");
 
   if (FeaturePcdGet (PcdMdpConvertTo32bpp)) {
     MdpConvertTo32bpp ();

@@ -33,10 +33,11 @@ gMemoryDescriptor[] = {
 
   // DDR Regions
   // MSM8996 LK loads 64-bit "kernels" at 0x80080000 whatever the header says
-  // (ABOOT_FORCE_KERNEL64_ADDR); BootShim there, FD in place right after it.
-  {"Kernel",             0x80000000, 0x00081000, AddMem, SYS_MEM, SYS_MEM_CAP, Reserv, WRITE_BACK_XN},
-  {"UEFI FD",            0x80081000, 0x00400000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK},
-  {"Kernel Ramdisk",     0x80481000, 0x02F80000, AddMem, SYS_MEM, SYS_MEM_CAP, Reserv, WRITE_BACK_XN},
+  // (ABOOT_FORCE_KERNEL64_ADDR). Combo image (tools/make-combo.py): TWRP Image
+  // at 0x80080000, shim at 0x81A80000, this FD in place at 0x81A81000.
+  {"Kernel",             0x80000000, 0x01A81000, AddMem, SYS_MEM, SYS_MEM_CAP, Reserv, WRITE_BACK_XN},
+  {"UEFI FD",            0x81A81000, 0x00400000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK},
+  {"Kernel Ramdisk",     0x81E81000, 0x01580000, AddMem, SYS_MEM, SYS_MEM_CAP, Reserv, WRITE_BACK_XN},
   {"Display Reserved",   0x83401000, 0x023FF000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_THROUGH_XN},
   {"HYP EFS Removed",    0x85800000, 0x00800000, AddMem, SYS_MEM, SYS_MEM_CAP, Reserv, NS_DEVICE},
   {"SMEM",               0x86000000, 0x00200000, AddMem, MEM_RES, UNCACHEABLE, Reserv, UNCACHED_UNBUFFERED_XN},
