@@ -116,7 +116,7 @@ OnReadyToBoot (
     gBS->SetTimer (mAutoRebootTimer, TimerRelative, EFI_TIMER_PERIOD_SECONDS (120));
   }
 
-  DEBUG ((DEBUG_ERROR, "BringupMarker: ReadyToBoot: watchdog off, auto reboot in 120 s\n"));
+  DEBUG ((DEBUG_ERROR, "BringupMarker: ReadyToBoot: watchdog off, auto reboot in 120 s, kicker kicks %lu\n", *(volatile UINT64 *)(UINTN)0xC00FF300));
 }
 
 STATIC
@@ -132,7 +132,7 @@ OnExitBootServices (
     gBS->SetTimer (mAutoRebootTimer, TimerCancel, 0);
   }
 
-  DEBUG ((DEBUG_ERROR, "BringupMarker: ExitBootServices: handing over to the OS\n"));
+  DEBUG ((DEBUG_ERROR, "BringupMarker: ExitBootServices: handing over to the OS, kicker kicks %lu\n", *(volatile UINT64 *)(UINTN)0xC00FF300));
 }
 
 EFI_STATUS
