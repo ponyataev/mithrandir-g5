@@ -209,6 +209,22 @@ PlatformInitialize (
   VOID
   )
 {
+  // Bring-up marker: bottom half white = PlatformInitialize reached
+  {
+    UINT64  *Ptr = (UINT64 *)(UINTN)(0x83401000 + 1440 * 1280 * 3);
+    UINT64  *End = (UINT64 *)(UINTN)(0x83401000 + 1440 * 2560 * 3);
+    UINTN   Round;
+
+    while (Ptr < End) {
+      *Ptr++ = MAX_UINT64;
+    }
+
+    for (Round = 0; Round < 8; Round++) {
+      MdpKickCommandModeFrame ();
+      CrudeDelay (2000000);
+    }
+  }
+
   // New log for this boot (survives the reset, TWRP: /sys/fs/pstore/console-ramoops)
   RamoopsReset ();
   RamoopsWriteString ("IstariSEC: entered, x0/dtb not kept\n");
