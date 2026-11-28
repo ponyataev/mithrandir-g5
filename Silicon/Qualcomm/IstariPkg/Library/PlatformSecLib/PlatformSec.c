@@ -174,11 +174,7 @@ MdpConvertTo32bpp (
   }
 
   // Command mode: push one frame so the flush is applied...
-  for (Ctl = 0; Ctl < MDP_NUM_CTL; Ctl++) {
-    if (CmdCtlMask & (1U << Ctl)) {
-      MmioWrite32 (MDP_CTL (Ctl) + CTL_START, 1);
-    }
-  }
+  MdpKickCommandModeFrame ();
 
   if (!FeaturePcdGet (PcdMdpAutoRefresh)) {
     return;

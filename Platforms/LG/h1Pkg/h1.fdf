@@ -83,6 +83,9 @@ READ_LOCK_STATUS   = TRUE
   !include Include/DXE.inc
   !include Include/RAW.inc
 
+  # Command-mode panel refresher (CTL_START every 33 ms, no tearing)
+  INF IstariPkg/Drivers/H1DisplayRefreshDxe/H1DisplayRefreshDxe.inf
+
   # Bring-up: milestone + heartbeat log
   INF h1Pkg/Drivers/BringupMarkerDxe/BringupMarkerDxe.inf
 

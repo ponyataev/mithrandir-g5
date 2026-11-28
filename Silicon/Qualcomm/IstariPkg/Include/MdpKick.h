@@ -67,4 +67,23 @@ MdpKickCommandModeFrame (
   *Last = MdpKickNow ();
 }
 
+// Non-blocking variant for timer callbacks: kick only if the last kick is at
+// least one frame old.
+STATIC inline
+BOOLEAN
+MdpKickIfIdle (
+  VOID
+  )
+{
+  volatile UINT64  *Last = (volatile UINT64 *)MDP_KICK_LAST_ADDR;
+  UINT64           Now   = MdpKickNow ();
+
+  if ((*Last != 0) && (Now >= *Last) && (Now - *Last < MDP_KICK_MIN_TICKS)) {
+    return FALSE;
+  }
+
+  MdpKickCommandModeFrame ();
+  return TRUE;
+}
+
 #endif /* _MDP_KICK_H_ */
