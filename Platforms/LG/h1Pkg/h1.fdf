@@ -86,6 +86,9 @@ READ_LOCK_STATUS   = TRUE
   # Command-mode panel refresher (CTL_START every 33 ms, no tearing)
   INF IstariPkg/Drivers/H1DisplayRefreshDxe/H1DisplayRefreshDxe.inf
 
+  # Bring-up: an OS reboot through UEFI hangs instead (keeps its last screen)
+  INF h1Pkg/Drivers/ResetTrapDxe/ResetTrapDxe.inf
+
   # Bring-up: milestone + heartbeat log
   INF h1Pkg/Drivers/BringupMarkerDxe/BringupMarkerDxe.inf
 

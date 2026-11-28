@@ -82,6 +82,7 @@
 
 [Components]
   h1Pkg/Drivers/BringupMarkerDxe/BringupMarkerDxe.inf
+  h1Pkg/Drivers/ResetTrapDxe/ResetTrapDxe.inf
   IstariPkg/Drivers/H1DisplayRefreshDxe/H1DisplayRefreshDxe.inf
 
   #

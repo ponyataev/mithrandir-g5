@@ -1,0 +1,26 @@
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = ResetTrapDxe
+  FILE_GUID                      = 6E2A9F14-3B57-4D81-9C06-A7F38E51B2D9
+  MODULE_TYPE                    = DXE_RUNTIME_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = ResetTrapEntry
+
+[Sources]
+  ResetTrapDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  UefiRuntimeServicesTableLib
+  DebugLib
+  BaseLib
+
+[Guids]
+  gEfiEventExitBootServicesGuid
+
+[Depex]
+  gEfiResetArchProtocolGuid
