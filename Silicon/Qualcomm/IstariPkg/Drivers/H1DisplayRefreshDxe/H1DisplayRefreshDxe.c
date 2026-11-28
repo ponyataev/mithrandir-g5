@@ -84,47 +84,52 @@ MeasureFrame (
   VOID
   )
 {
-  UINTN   Try, Bit;
-  UINT64  T0, Now;
-  UINT32  Status, Seen;
-  UINT32  FirstMs[32];
+  STATIC CONST UINTN  EnCand[] = { 0x901010, 0x900110, 0x901110 };   // INTR_EN candidates
+  UINTN               C, Try, Bit;
+  UINT64              T0, Now;
+  UINT32              Status, Seen;
+  UINT32              FirstMs[32];
 
-  MmioWrite32 (0x901110, 0xFFFFFFFF);
-  DEBUG ((DEBUG_ERROR, "H1DisplayRefresh: INTR_EN readback 0x%x, STATUS 0x%x\n", MmioRead32 (0x901110), MmioRead32 (0x901114)));
-  for (Try = 0; Try < 3; Try++) {
-    MmioWrite32 (0x901118, 0xFFFFFFFF);
-    gBS->Stall (200 * 1000);
-    MmioWrite32 (0x901118, 0xFFFFFFFF);
-    Seen = 0;
-    for (Bit = 0; Bit < 32; Bit++) {
-      FirstMs[Bit] = 0;
-    }
+  for (C = 0; C < ARRAY_SIZE (EnCand); C++) {
+    UINTN  En = EnCand[C], St = En + 4, Clr = En + 8;
 
-    *(volatile UINT64 *)(UINTN)MDP_KICK_LAST_ADDR = 0;
-    MdpKickCommandModeFrame ();
-    __asm__ volatile ("isb; mrs %0, cntpct_el0" : "=r" (T0));
-    do {
-      __asm__ volatile ("isb; mrs %0, cntpct_el0" : "=r" (Now));
-      Status = MmioRead32 (0x901114);
+    MmioWrite32 (En, 0xFFFFFFFF);
+    DEBUG ((DEBUG_ERROR, "H1DisplayRefresh: EN@0x%x readback 0x%x STATUS 0x%x\n", En, MmioRead32 (En), MmioRead32 (St)));
+    for (Try = 0; Try < 2; Try++) {
+      MmioWrite32 (Clr, 0xFFFFFFFF);
+      gBS->Stall (200 * 1000);
+      MmioWrite32 (Clr, 0xFFFFFFFF);
+      Seen = 0;
       for (Bit = 0; Bit < 32; Bit++) {
-        if ((Status & (1U << Bit)) && !(Seen & (1U << Bit))) {
-          FirstMs[Bit] = (UINT32)((Now - T0) / 19200) + 1;
+        FirstMs[Bit] = 0;
+      }
+
+      *(volatile UINT64 *)(UINTN)MDP_KICK_LAST_ADDR = 0;
+      MdpKickCommandModeFrame ();
+      __asm__ volatile ("isb; mrs %0, cntpct_el0" : "=r" (T0));
+      do {
+        __asm__ volatile ("isb; mrs %0, cntpct_el0" : "=r" (Now));
+        Status = MmioRead32 (St);
+        for (Bit = 0; Bit < 32; Bit++) {
+          if ((Status & (1U << Bit)) && !(Seen & (1U << Bit))) {
+            FirstMs[Bit] = (UINT32)((Now - T0) / 19200) + 1;
+          }
+        }
+
+        Seen |= Status;
+      } while (Now - T0 < 400ULL * 19200);
+
+      DEBUG ((DEBUG_ERROR, "H1DisplayRefresh:   kick %u: STATUS bits 0x%08x\n", Try, Seen));
+      for (Bit = 0; Bit < 32; Bit++) {
+        if (Seen & (1U << Bit)) {
+          DEBUG ((DEBUG_ERROR, "H1DisplayRefresh:     bit %u after %u ms\n", Bit, FirstMs[Bit] - 1));
         }
       }
-
-      Seen |= Status;
-    } while (Now - T0 < 500ULL * 19200);
-
-    DEBUG ((DEBUG_ERROR, "H1DisplayRefresh: kick %u: INTR bits 0x%08x\n", Try, Seen));
-    for (Bit = 0; Bit < 32; Bit++) {
-      if (Seen & (1U << Bit)) {
-        DEBUG ((DEBUG_ERROR, "H1DisplayRefresh:   bit %u after %u ms\n", Bit, FirstMs[Bit] - 1));
-      }
     }
-  }
 
-  MmioWrite32 (0x901110, 0);
-  MmioWrite32 (0x901118, 0xFFFFFFFF);
+    MmioWrite32 (En, 0);
+    MmioWrite32 (Clr, 0xFFFFFFFF);
+  }
 }
 
 EFI_STATUS
