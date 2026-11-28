@@ -11,12 +11,14 @@
 
 [Packages]
   MdePkg/MdePkg.dec
+  ArmPkg/ArmPkg.dec
 
 [LibraryClasses]
   UefiDriverEntryPoint
   UefiBootServicesTableLib
   UefiLib
   DebugLib
+  ArmLib
 
 [Guids]
   gEfiEndOfDxeEventGroupGuid

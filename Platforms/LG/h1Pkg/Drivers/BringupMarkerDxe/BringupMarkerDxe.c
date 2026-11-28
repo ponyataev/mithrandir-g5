@@ -9,6 +9,7 @@
 #include <Library/DebugLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
+#include <Library/ArmLib.h>
 
 STATIC UINTN  mBeat;
 
@@ -57,13 +58,27 @@ BringupMarkerEntry (
     DEBUG ((DEBUG_ERROR, "BringupMarker: CNTFRQ_EL0=%lu CNTPCT=%lu TPL test...\n", Frq, Cnt));
   }
 
-  if (!EFI_ERROR (gBS->CreateEvent (EVT_TIMER | EVT_NOTIFY_SIGNAL, TPL_CALLBACK, OnHeartbeat, NULL, &Event))) {
-    gBS->SetTimer (Event, TimerPeriodic, EFI_TIMER_PERIOD_SECONDS (1));
-  }
+  gBS->Stall (100000);
+  DEBUG ((DEBUG_ERROR, "BringupMarker: Stall(100 ms) returned\n"));
 
-  // Busy-wait 3 s at TPL_APPLICATION: a working timer interrupt gives ~3 beats.
-  gBS->Stall (3000000);
-  DEBUG ((DEBUG_ERROR, "BringupMarker: after 3 s stall, beats = %u\n", mBeat));
+  {
+    UINT64  Start, Now;
+    UINTN   Printed = 0;
+
+    if (!EFI_ERROR (gBS->CreateEvent (EVT_TIMER | EVT_NOTIFY_SIGNAL, TPL_CALLBACK, OnHeartbeat, NULL, &Event))) {
+      gBS->SetTimer (Event, TimerPeriodic, EFI_TIMER_PERIOD_SECONDS (1));
+    }
+
+    DEBUG ((DEBUG_ERROR, "BringupMarker: periodic event armed, spinning 3 s on CNTVCT\n"));
+    __asm__ volatile ("isb; mrs %0, cntvct_el0" : "=r" (Start));
+    do {
+      __asm__ volatile ("isb; mrs %0, cntvct_el0" : "=r" (Now));
+      if ((Now - Start) / 19200000 > Printed) {
+        Printed++;
+        DEBUG ((DEBUG_ERROR, "BringupMarker: spin %u s, beats %u, DAIF %lx\n", Printed, mBeat, ArmGetInterruptState ()));
+      }
+    } while (Now - Start < 3ULL * 19200000);
+  }
 
   return EFI_SUCCESS;
 }
