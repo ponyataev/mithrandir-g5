@@ -1,0 +1,26 @@
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = UsbHostDxe
+  FILE_GUID                      = 2D8F61B3-7A04-4E5C-9B1D-C83E07A9F512
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = UsbHostDxeEntry
+
+[Sources]
+  UsbHostDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  IstariPkg/IstariPkg.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  DebugLib
+  IoLib
+  Msm8996SpmiLib
+  NonDiscoverableDeviceRegistrationLib
+
+[Depex]
+  gEfiTimerArchProtocolGuid

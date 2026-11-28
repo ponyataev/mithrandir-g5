@@ -13,6 +13,9 @@
 [Includes]
   Include
 
+[LibraryClasses]
+  Msm8996SpmiLib|Include/Library/Msm8996SpmiLib.h
+
 [Guids]
   gIstariPkgTokenSpaceGuid = { 0x3a0c5e41, 0x8b27, 0x4f6d, { 0x91, 0xe3, 0x5c, 0x0a, 0x7b, 0x64, 0xd2, 0x18 } }
 

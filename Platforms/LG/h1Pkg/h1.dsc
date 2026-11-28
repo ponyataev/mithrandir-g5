@@ -84,6 +84,9 @@
   h1Pkg/Drivers/BringupMarkerDxe/BringupMarkerDxe.inf
   h1Pkg/Drivers/ResetTrapDxe/ResetTrapDxe.inf
   IstariPkg/Drivers/H1DisplayRefreshDxe/H1DisplayRefreshDxe.inf
+  IstariPkg/Drivers/UsbHostDxe/UsbHostDxe.inf
+  MdeModulePkg/Bus/Pci/NonDiscoverablePciDeviceDxe/NonDiscoverablePciDeviceDxe.inf
+  MdeModulePkg/Bus/Pci/XhciDxe/XhciDxe.inf
 
   #
   # ACPI Tables

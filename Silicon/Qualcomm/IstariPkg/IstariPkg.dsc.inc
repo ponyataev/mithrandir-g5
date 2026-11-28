@@ -75,6 +75,8 @@
   # SEC Libraries
   #
   PlatformSecLib|IstariPkg/Library/PlatformSecLib/PlatformSecLib.inf
+  Msm8996SpmiLib|IstariPkg/Library/Msm8996SpmiLib/Msm8996SpmiLib.inf
+  NonDiscoverableDeviceRegistrationLib|MdeModulePkg/Library/NonDiscoverableDeviceRegistrationLib/NonDiscoverableDeviceRegistrationLib.inf
 
 !if $(TARGET) == DEBUG
   # Screen + Linux ramoops console (read it from TWRP: /sys/fs/pstore/console-ramoops)

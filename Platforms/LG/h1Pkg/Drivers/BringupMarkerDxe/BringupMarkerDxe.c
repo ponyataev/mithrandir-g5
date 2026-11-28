@@ -14,6 +14,7 @@
 #include <MdpKick.h>
 #include <Library/ArmLib.h>
 #include <Protocol/HardwareInterrupt.h>
+#include <Protocol/UsbIo.h>
 #include <RamoopsLog.h>
 
 STATIC volatile UINTN  mBeat;
@@ -108,6 +109,39 @@ OnEndOfDxe (
 //
 STATIC
 VOID
+LogUsbDevices (
+  VOID
+  )
+{
+  EFI_HANDLE                *Handles;
+  UINTN                     Count, Index;
+  EFI_USB_IO_PROTOCOL       *UsbIo;
+  EFI_USB_DEVICE_DESCRIPTOR Dev;
+  EFI_USB_INTERFACE_DESCRIPTOR If;
+
+  if (EFI_ERROR (gBS->LocateHandleBuffer (ByProtocol, &gEfiUsbIoProtocolGuid, NULL, &Count, &Handles))) {
+    DEBUG ((DEBUG_ERROR, "BringupMarker: USB devices: none\n"));
+    return;
+  }
+
+  DEBUG ((DEBUG_ERROR, "BringupMarker: USB interfaces: %u\n", Count));
+  for (Index = 0; Index < Count; Index++) {
+    if (EFI_ERROR (gBS->HandleProtocol (Handles[Index], &gEfiUsbIoProtocolGuid, (VOID **)&UsbIo))) {
+      continue;
+    }
+
+    if (!EFI_ERROR (UsbIo->UsbGetDeviceDescriptor (UsbIo, &Dev)) &&
+        !EFI_ERROR (UsbIo->UsbGetInterfaceDescriptor (UsbIo, &If))) {
+      DEBUG ((DEBUG_ERROR, "BringupMarker:   %04x:%04x class %02x/%02x/%02x\n",
+              Dev.IdVendor, Dev.IdProduct, If.InterfaceClass, If.InterfaceSubClass, If.InterfaceProtocol));
+    }
+  }
+
+  gBS->FreePool (Handles);
+}
+
+STATIC
+VOID
 EFIAPI
 OnReadyToBoot (
   IN EFI_EVENT  Event,
@@ -118,6 +152,8 @@ OnReadyToBoot (
   if (mAutoRebootTimer != NULL) {
     gBS->SetTimer (mAutoRebootTimer, TimerRelative, EFI_TIMER_PERIOD_SECONDS (120));
   }
+
+  LogUsbDevices ();
 
 #ifdef H1_STOP_BEFORE_OS
   DEBUG ((DEBUG_ERROR, "BringupMarker: diagnostic build, not starting the OS: kicker kicks %lu, CTL0/1 OP_MODE seen by kicker 0x%x/0x%x\n",

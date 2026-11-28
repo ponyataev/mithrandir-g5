@@ -29,6 +29,7 @@
   gEfiEventExitBootServicesGuid
 
 [Protocols]
+  gEfiUsbIoProtocolGuid
   gHardwareInterruptProtocolGuid
 
 [Depex]

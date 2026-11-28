@@ -83,6 +83,11 @@ READ_LOCK_STATUS   = TRUE
   !include Include/DXE.inc
   !include Include/RAW.inc
 
+  # USB host (OTG): DWC3 + QUSB2 + PMI8994 VBUS, open-source xHCI stack
+  INF IstariPkg/Drivers/UsbHostDxe/UsbHostDxe.inf
+  INF MdeModulePkg/Bus/Pci/NonDiscoverablePciDeviceDxe/NonDiscoverablePciDeviceDxe.inf
+  INF MdeModulePkg/Bus/Pci/XhciDxe/XhciDxe.inf
+
   # Command-mode panel refresher (CTL_START every 33 ms, no tearing)
   INF IstariPkg/Drivers/H1DisplayRefreshDxe/H1DisplayRefreshDxe.inf
 
