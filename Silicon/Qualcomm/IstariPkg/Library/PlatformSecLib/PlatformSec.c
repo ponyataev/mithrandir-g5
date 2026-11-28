@@ -245,27 +245,98 @@ ArmHangWatchdog (
   MmioWrite32 (APSS_WDT_BASE + WDT_EN, 1);
 }
 
+//
+// Bring-up: dump the MDP5 configuration aboot left (stock DT offsets,
+// relative to MDSS 0x900000) into the ramoops log.
+//
+STATIC
+VOID
+DumpReg (
+  IN CONST CHAR8  *Name,
+  IN UINTN        Address
+  )
+{
+  RamoopsWriteString (Name);
+  RamoopsWriteString ("=");
+  RamoopsWriteHex (MmioRead32 (Address));
+  RamoopsWriteString (" ");
+}
+
+STATIC
+VOID
+DumpMdp (
+  VOID
+  )
+{
+  STATIC CONST UINT32  Lm[] = { 0x45000, 0x46000, 0x47000, 0x4A000 };
+  UINTN                Index, Reg;
+  UINTN                Base;
+
+  for (Index = 0; Index < ARRAY_SIZE (mPipeOffsets); Index++) {
+    Base = MDSS_BASE + mPipeOffsets[Index];
+    if (MmioRead32 (Base + 0x14) == 0) {
+      continue;   // SRC0_ADDR unset: pipe unused
+    }
+
+    RamoopsWriteString ("MDP pipe ");
+    RamoopsWriteHex (mPipeOffsets[Index]);
+    RamoopsWriteString (": ");
+    DumpReg ("size", Base + 0x00);
+    DumpReg ("img", Base + 0x04);
+    DumpReg ("xy", Base + 0x08);
+    DumpReg ("osize", Base + 0x0C);
+    DumpReg ("oxy", Base + 0x10);
+    DumpReg ("addr", Base + 0x14);
+    DumpReg ("strA", Base + 0x24);
+    DumpReg ("fmt", Base + 0x30);
+    DumpReg ("unp", Base + 0x34);
+    DumpReg ("op", Base + 0x38);
+    RamoopsWriteString ("\n");
+  }
+
+  for (Index = 0; Index < 5; Index++) {
+    Base = MDP_CTL (Index);
+    RamoopsWriteString ("MDP ctl");
+    RamoopsWriteHex (Index);
+    RamoopsWriteString (": ");
+    for (Reg = 0; Reg <= 0x20; Reg += 4) {
+      DumpReg ("r", Base + Reg);
+    }
+
+    RamoopsWriteString ("\n");
+  }
+
+  for (Index = 0; Index < ARRAY_SIZE (Lm); Index++) {
+    Base = MDSS_BASE + Lm[Index];
+    RamoopsWriteString ("MDP lm ");
+    RamoopsWriteHex (Lm[Index]);
+    RamoopsWriteString (": ");
+    DumpReg ("op", Base + 0x00);
+    DumpReg ("osize", Base + 0x04);
+    DumpReg ("bord", Base + 0x08);
+    DumpReg ("s0op", Base + 0x20);
+    DumpReg ("s0fg", Base + 0x24);
+    RamoopsWriteString ("\n");
+  }
+
+  for (Index = 0; Index < ARRAY_SIZE (mPpOffsets); Index++) {
+    Base = MDSS_BASE + mPpOffsets[Index];
+    RamoopsWriteString ("MDP pp ");
+    RamoopsWriteHex (mPpOffsets[Index]);
+    RamoopsWriteString (": ");
+    for (Reg = 0; Reg <= 0x30; Reg += 4) {
+      DumpReg ("r", Base + Reg);
+    }
+
+    RamoopsWriteString ("\n");
+  }
+}
+
 VOID
 PlatformInitialize (
   VOID
   )
 {
-  // Bring-up marker: bottom half white = PlatformInitialize reached
-  {
-    UINT64  *Ptr = (UINT64 *)(UINTN)(0x83401000 + 1440 * 1280 * 3);
-    UINT64  *End = (UINT64 *)(UINTN)(0x83401000 + 1440 * 2560 * 3);
-    UINTN   Round;
-
-    while (Ptr < End) {
-      *Ptr++ = MAX_UINT64;
-    }
-
-    for (Round = 0; Round < 8; Round++) {
-      MdpKickCommandModeFrame ();
-      CrudeDelay (2000000);
-    }
-  }
-
   DisableWatchDogTimer ();
 
   // Tell the combo shim that UEFI is running: if this boot dies and the
@@ -275,6 +346,7 @@ PlatformInitialize (
   for (UINTN I = 0; I < 4; I++) {
     ((volatile UINT64 *)(UINTN)(UEFI_RUN_FLAG_ADDR + 0x100))[I] = 0;   // GIC debug counters
   }
+  *(volatile UINT64 *)(UINTN)(UEFI_RUN_FLAG_ADDR + 0x200) = 0;          // MdpKick last-kick time
 
   // New log for this boot (survives a warm reset)
   RamoopsReset ();
@@ -284,6 +356,8 @@ PlatformInitialize (
   // the next boot shows this log. TODO: stop it once BDS is reached.
   ArmHangWatchdog (25, 31);
   RamoopsWriteString ("IstariSEC: hang watchdog armed (25 s bark, 31 s bite)\n");
+
+  DumpMdp ();
 
   if (FeaturePcdGet (PcdMdpConvertTo32bpp)) {
     MdpConvertTo32bpp ();

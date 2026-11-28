@@ -20,14 +20,42 @@
 #define MDP_KICK_START        0x1C
 #define MDP_KICK_CMD_MODE     BIT17
 
+// A command-mode frame of the 1440x2560 dual-DSI panel takes ~16 ms to go
+// out; a CTL_START in the middle of a transfer tears it (the panel then shows
+// pieces of old and new frames). Space the kicks by at least one frame. The
+// time of the last kick is shared by every module through uncached RAM in
+// LG's ramoops carve-out (next to the UEFI-run flag).
+#define MDP_KICK_LAST_ADDR    0xC00FF200UL
+#define MDP_KICK_MIN_TICKS    (20 * 19200)   // 20 ms of the 19.2 MHz counter
+
+STATIC inline
+UINT64
+MdpKickNow (
+  VOID
+  )
+{
+  UINT64  Ticks;
+
+  __asm__ volatile ("isb; mrs %0, cntpct_el0" : "=r" (Ticks));
+  return Ticks;
+}
+
 STATIC inline
 VOID
 MdpKickCommandModeFrame (
   VOID
   )
 {
-  UINTN  Ctl;
-  UINTN  Base;
+  volatile UINT64  *Last = (volatile UINT64 *)MDP_KICK_LAST_ADDR;
+  UINT64           Now;
+  UINTN            Ctl;
+  UINTN            Base;
+
+  Now = MdpKickNow ();
+  if ((*Last != 0) && (Now >= *Last)) {
+    while (MdpKickNow () - *Last < MDP_KICK_MIN_TICKS) {
+    }
+  }
 
   for (Ctl = 0; Ctl < MDP_KICK_CTL_COUNT; Ctl++) {
     Base = MDP_KICK_CTL_BASE + Ctl * MDP_KICK_CTL_STRIDE;
@@ -35,6 +63,8 @@ MdpKickCommandModeFrame (
       MmioWrite32 (Base + MDP_KICK_START, 1);
     }
   }
+
+  *Last = MdpKickNow ();
 }
 
 #endif /* _MDP_KICK_H_ */
