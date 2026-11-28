@@ -29,6 +29,7 @@
 #include <Library/MemoryMapHelperLib.h>
 
 #include <RamoopsLog.h>
+#include <MdpKick.h>
 
 #include "PlatformRegisters.h"
 
@@ -218,5 +219,18 @@ PlatformInitialize (
   if (FeaturePcdGet (PcdMdpConvertTo32bpp)) {
     MdpConvertTo32bpp ();
     RamoopsWriteString ("IstariSEC: display done\n");
+  } else {
+    // Keep aboot's RGB888 pipeline (known good): black screen, one frame.
+    EFI_MEMORY_REGION_DESCRIPTOR  Fb;
+    if (!EFI_ERROR (LocateMemoryRegionByName ("Display Reserved", &Fb))) {
+      UINT64  *Ptr = (UINT64 *)(UINTN)Fb.Address;
+      UINT64  *End = (UINT64 *)(UINTN)(Fb.Address + Fb.Length);
+      while (Ptr < End) {
+        *Ptr++ = 0;
+      }
+    }
+
+    MdpKickCommandModeFrame ();
+    RamoopsWriteString ("IstariSEC: RGB888 kept, screen cleared\n");
   }
 }

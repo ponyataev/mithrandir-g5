@@ -10,6 +10,7 @@
 #include <Library/TimerLib.h>
 
 #include <RamoopsLog.h>
+#include <MdpKick.h>
 
 #include "FrameBuffer.h"
 #include "Font.h"
@@ -285,6 +286,9 @@ SerialPortWrite (
 
   // Flush Frame Buffer
   WriteBackInvalidateDataCacheRange ((VOID *)FbBase, FbLength);
+
+  // Command-mode panel: nothing reaches the glass without a CTL_START
+  MdpKickCommandModeFrame ();
 
   return NumberOfBytes;
 }

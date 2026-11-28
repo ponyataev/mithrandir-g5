@@ -49,12 +49,24 @@
   #
   gSiliciumPkgTokenSpaceGuid.PcdFrameBufferWidth|1440
   gSiliciumPkgTokenSpaceGuid.PcdFrameBufferHeight|2560
+!if $(TARGET) == DEBUG
+  # Debug: keep aboot's RGB888 pipeline and kick a frame per log line
+  # (32 bpp + auto-refresh did not show anything on the LG4946 yet)
+  gSiliciumPkgTokenSpaceGuid.PcdFrameBufferColorDepth|24
+!else
   gSiliciumPkgTokenSpaceGuid.PcdFrameBufferColorDepth|32
+!endif
 
   #
   # Platform PEI: the XBL's uefiplat.cfg says OsTypeString = "WP"
   #
   gQcomPkgTokenSpaceGuid.PcdPlatformType|"WP"
+
+!if $(TARGET) == DEBUG
+[PcdsFeatureFlag]
+  gIstariPkgTokenSpaceGuid.PcdMdpConvertTo32bpp|FALSE
+  gIstariPkgTokenSpaceGuid.PcdMdpAutoRefresh|FALSE
+!endif
 
 [LibraryClasses]
   #

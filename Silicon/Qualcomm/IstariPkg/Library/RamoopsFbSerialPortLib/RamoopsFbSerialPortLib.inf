@@ -21,6 +21,7 @@
   CacheMaintenanceLib
   MemoryMapHelperLib
   TimerLib
+  IoLib
 
 [FixedPcd]
   gSiliciumPkgTokenSpaceGuid.PcdFrameBufferWidth
