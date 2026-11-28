@@ -34,12 +34,5 @@ DefinitionBlock ("DSDT_Minimal.aml", "DSDT", 2, "QCOM  ", "MSM8996 ", 3)
             Name (_UID, 2)
             Method (_STA, 0, NotSerialized) { Return (0x0F) }
         }
-
-        Device (CPU3)
-        {
-            Name (_HID, "ACPI0007")
-            Name (_UID, 3)
-            Method (_STA, 0, NotSerialized) { Return (0x0F) }
-        }
     }
 }

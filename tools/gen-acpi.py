@@ -32,7 +32,9 @@ def table(sig, rev, body):
 
 def madt():
     body = struct.pack('<II', 0, 0)               # local APIC address, flags
-    cpus = [(0, 0x000, 0), (1, 0x001, 0), (2, 0x100, 1), (3, 0x101, 1)]
+    # CPU 0x101 is kept out of the OS: it runs the display kicker for the
+    # command-mode panel (IstariPkg H1DisplayRefreshDxe).
+    cpus = [(0, 0x000, 0), (1, 0x001, 0), (2, 0x100, 1)]
     for uid, mpidr, eff in cpus:
         body += struct.pack('<BBHIIIIIQQQQIQQBBH',
                             0x0B, 80, 0,          # GICC, length (ACPI 6.3)

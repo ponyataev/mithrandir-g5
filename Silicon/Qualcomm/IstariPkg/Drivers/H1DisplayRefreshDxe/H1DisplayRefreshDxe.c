@@ -9,7 +9,21 @@
 #include <Library/DebugLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
+#include <Library/ArmSmcLib.h>
+#include <Library/BaseMemoryLib.h>
+#include <Library/CacheMaintenanceLib.h>
+#include <Library/MemoryAllocationLib.h>
 #include <MdpKick.h>
+
+// Spare core for the post-ExitBootServices display kicker; the MADT lists
+// only the other three cores, so the OS never tries to start this one.
+#define KICKER_MPIDR          0x101
+#define PSCI_CPU_ON_AARCH64   0xC4000003
+
+extern UINT8  H1KickerStart[];
+extern UINT8  H1KickerEnd[];
+
+STATIC VOID  *mKickerCode;
 
 STATIC EFI_EVENT  mRefreshEvent;
 
@@ -32,7 +46,21 @@ OnExitBootServices (
   IN VOID       *Context
   )
 {
+  ARM_SMC_ARGS  Args;
+
   gBS->SetTimer (mRefreshEvent, TimerCancel, 0);
+  if (mKickerCode == NULL) {
+    return;
+  }
+
+  // Hand the panel refresh to the spare core (PSCI CPU_ON).
+  ZeroMem (&Args, sizeof (Args));
+  Args.Arg0 = PSCI_CPU_ON_AARCH64;
+  Args.Arg1 = KICKER_MPIDR;
+  Args.Arg2 = (UINTN)mKickerCode;
+  Args.Arg3 = 0;
+  ArmCallSmc (&Args);
+  DEBUG ((DEBUG_ERROR, "H1DisplayRefresh: kicker core 0x%x started at 0x%p: PSCI 0x%lx\n", KICKER_MPIDR, mKickerCode, Args.Arg0));
 }
 
 EFI_STATUS
@@ -50,10 +78,15 @@ H1DisplayRefreshEntry (
     return Status;
   }
 
-  // Bring-up: hardware auto-refresh instead of the 33 ms software kick, to
-  // prove it before relying on it after ExitBootServices.
-  MdpEnableAutoRefresh (2560, 60);
-  DEBUG ((DEBUG_ERROR, "H1DisplayRefresh: hardware auto-refresh enabled (PP0/PP1, internal vsync)\n"));
+  gBS->SetTimer (mRefreshEvent, TimerPeriodic, EFI_TIMER_PERIOD_MILLISECONDS (33));
+
+  // Reserved page for the kicker loop the spare core runs after the OS took over.
+  mKickerCode = AllocateReservedPages (1);
+  if (mKickerCode != NULL) {
+    CopyMem (mKickerCode, H1KickerStart, (UINTN)(H1KickerEnd - H1KickerStart));
+    WriteBackDataCacheRange (mKickerCode, EFI_PAGE_SIZE);   // the core starts with caches off
+    InvalidateInstructionCacheRange (mKickerCode, EFI_PAGE_SIZE);
+  }
   gBS->CreateEventEx (EVT_NOTIFY_SIGNAL, TPL_NOTIFY, OnExitBootServices, NULL, &gEfiEventExitBootServicesGuid, &ExitEvent);
   DEBUG ((DEBUG_ERROR, "H1DisplayRefresh: command-mode panel refresh every 33 ms\n"));
   return EFI_SUCCESS;

@@ -9,8 +9,12 @@
 [Sources]
   H1DisplayRefreshDxe.c
 
+[Sources.AARCH64]
+  AArch64/Kicker.S
+
 [Packages]
   MdePkg/MdePkg.dec
+  ArmPkg/ArmPkg.dec
   IstariPkg/IstariPkg.dec
 
 [LibraryClasses]
@@ -19,6 +23,10 @@
   DebugLib
   UefiLib
   IoLib
+  ArmSmcLib
+  BaseMemoryLib
+  CacheMaintenanceLib
+  MemoryAllocationLib
 
 [Guids]
   gEfiEventExitBootServicesGuid
