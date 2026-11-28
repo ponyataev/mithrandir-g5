@@ -98,6 +98,9 @@ def main():
     el(ld, 0x22000002, REG_SZ, u16z('\\windows'))
     el(ld, 0x26000010, REG_BINARY, b'\x01')                 # detecthal
     el(ld, 0x26000022, REG_BINARY, b'\x01')                 # winpe
+    if os.environ.get('WINPE_ONECPU'):
+        el(ld, 0x26000060, REG_BINARY, b'\x01')             # onecpu (boot processor only)
+        el(ld, 0x25000061, REG_BINARY, struct.pack('<Q', 1)) # numproc 1
 
     # Boot manager: straight into WinPE
     bm = h.child(h.child(objects, BOOTMGR), 'Elements')
