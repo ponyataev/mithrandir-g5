@@ -105,22 +105,58 @@ SetRcg (
 
 STATIC
 VOID
+DumpSmbchg (
+  IN CONST CHAR8  *When
+  )
+{
+  STATIC CONST UINT16  Regs[] = {
+    0x0104, 0x0105,                     // REVID type/subtype
+    0x1008, 0x1010,                     // chgr  : status, RT_STS
+    0x1108, 0x1109, 0x110B, 0x1110,     // otg   : status regs, RT_STS
+    0x1208, 0x1210, 0x1242,             // bat-if: status, RT_STS, CMD_CHG
+    0x1307, 0x1308, 0x1309, 0x1310,     // usb-chgpth: input status, RT_STS
+    0x1608, 0x1610                      // misc
+  };
+  UINTN  Index;
+  UINT8  Val;
+
+  DEBUG ((DEBUG_ERROR, "UsbHost: PMI8994 %a:", When));
+  for (Index = 0; Index < ARRAY_SIZE (Regs); Index++) {
+    Val = 0xEE;
+    Msm8996SpmiRead (PMI8994_SID, Regs[Index], &Val, 1);
+    DEBUG ((DEBUG_ERROR, " %04x=%02x", Regs[Index], Val));
+  }
+
+  DEBUG ((DEBUG_ERROR, "\n"));
+}
+
+STATIC
+VOID
 EnableVbus (
   VOID
   )
 {
   UINT8       Val;
   EFI_STATUS  Status;
+  UINTN       Ms;
+
+  DumpSmbchg ("before");
 
   Val    = 0xA5;
   Status = Msm8996SpmiWrite (PMI8994_SID, SMBCHG_OTG_SEC_ACCESS, &Val, 1);
   // OTG enable controlled by the command register (RID enabled)
   Status |= Msm8996SpmiUpdateBits (PMI8994_SID, SMBCHG_OTG_CFG, 0x0C, 0x08);
-  Status |= Msm8996SpmiUpdateBits (PMI8994_SID, SMBCHG_BAT_IF_CMD_CHG, BIT0, BIT0);
-  Msm8996SpmiRead (PMI8994_SID, SMBCHG_OTG_CFG, &Val, 1);
-  DEBUG ((DEBUG_ERROR, "UsbHost: VBUS on: status %r, OTG_CFG=0x%02x", Status, Val));
-  Msm8996SpmiRead (PMI8994_SID, SMBCHG_BAT_IF_CMD_CHG, &Val, 1);
-  DEBUG ((DEBUG_ERROR, " CMD_CHG=0x%02x\n", Val));
+
+  // Plain write (no read-modify-write) of OTG_EN, then watch whether it sticks
+  Val     = BIT0;
+  Status |= Msm8996SpmiWrite (PMI8994_SID, SMBCHG_BAT_IF_CMD_CHG, &Val, 1);
+  for (Ms = 0; Ms <= 50; Ms += 10) {
+    Msm8996SpmiRead (PMI8994_SID, SMBCHG_BAT_IF_CMD_CHG, &Val, 1);
+    DEBUG ((DEBUG_ERROR, "UsbHost: VBUS: t=%u ms CMD_CHG=0x%02x (write status %r)\n", Ms, Val, Status));
+    gBS->Stall (10 * 1000);
+  }
+
+  DumpSmbchg ("after");
 }
 
 STATIC
