@@ -31,8 +31,8 @@ index 0d08e3f..3753997 100755
          "ramdisk_offset": "--ramdisk_offset",
          "second_offset":  "--second_offset",
          "tags_offset":    "--tags_offset"
---- a/BootShim/BootShim.S	2026-11-28 16:27:14.981909628 +0200
-+++ b/BootShim/BootShim.S	2026-11-28 16:27:14.960861508 +0200
+--- a/BootShim/BootShim.S	2026-11-28 16:34:34.074173728 +0200
++++ b/BootShim/BootShim.S	2026-11-28 16:34:34.057634675 +0200
 @@ -4,7 +4,7 @@
  
  #if REQUIRES_KERNEL_HEADER == 1
@@ -42,7 +42,36 @@ index 0d08e3f..3753997 100755
  
  _StackSize:
    /* Image Size is the whole image, shim included. A difference of two labels is
-@@ -40,6 +40,12 @@
+@@ -25,12 +25,28 @@
+   cmp   x4, x5
+   beq   _Entry
+   ldr   x6,  =FD_SIZE
++  b.hi  _CopyLoop       /* source above destination: forward copy is safe */
++
++  /* source below destination (overlap possible): copy backwards */
++  add   x4, x4, x6
++  add   x5, x5, x6
++_CopyBack:
++  ldp   x2, x3, [x4, #-16]!
++  stp   x2, x3, [x5, #-16]!
++  subs  x6, x6, #16
++  b.ne  _CopyBack
++  b     _Copied
+ 
+ _CopyLoop:
+   ldp   x2, x3, [x4], #16
+   stp   x2, x3, [x5], #16
+   subs  x6, x6, #16
+   b.ne  _CopyLoop
++
++_Copied:
++  ic    iallu
++  dsb   sy
++  isb
+   ldr   x5, =FD_BASE
+ 
+ _Entry:
+@@ -40,6 +56,12 @@
    b     _Dead
  
  .text
