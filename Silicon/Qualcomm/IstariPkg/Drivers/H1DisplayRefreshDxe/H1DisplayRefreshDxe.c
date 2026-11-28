@@ -73,6 +73,60 @@ OnExitBootServices (
 
 }
 
+//
+// Bring-up: how long does one command-mode frame take, and which MDP
+// interrupt status bits report it? (MDP base 0x901000: INTR_EN +0x110,
+// INTR_STATUS +0x114, INTR_CLEAR +0x118.) Runs before the kicker starts.
+//
+STATIC
+VOID
+MeasureFrame (
+  VOID
+  )
+{
+  UINTN   Try, Bit;
+  UINT64  T0, Now;
+  UINT32  Status, Seen;
+  UINT32  FirstMs[32];
+
+  MmioWrite32 (0x901110, 0xFFFFFFFF);
+  DEBUG ((DEBUG_ERROR, "H1DisplayRefresh: INTR_EN readback 0x%x, STATUS 0x%x\n", MmioRead32 (0x901110), MmioRead32 (0x901114)));
+  for (Try = 0; Try < 3; Try++) {
+    MmioWrite32 (0x901118, 0xFFFFFFFF);
+    gBS->Stall (200 * 1000);
+    MmioWrite32 (0x901118, 0xFFFFFFFF);
+    Seen = 0;
+    for (Bit = 0; Bit < 32; Bit++) {
+      FirstMs[Bit] = 0;
+    }
+
+    *(volatile UINT64 *)(UINTN)MDP_KICK_LAST_ADDR = 0;
+    MdpKickCommandModeFrame ();
+    __asm__ volatile ("isb; mrs %0, cntpct_el0" : "=r" (T0));
+    do {
+      __asm__ volatile ("isb; mrs %0, cntpct_el0" : "=r" (Now));
+      Status = MmioRead32 (0x901114);
+      for (Bit = 0; Bit < 32; Bit++) {
+        if ((Status & (1U << Bit)) && !(Seen & (1U << Bit))) {
+          FirstMs[Bit] = (UINT32)((Now - T0) / 19200) + 1;
+        }
+      }
+
+      Seen |= Status;
+    } while (Now - T0 < 500ULL * 19200);
+
+    DEBUG ((DEBUG_ERROR, "H1DisplayRefresh: kick %u: INTR bits 0x%08x\n", Try, Seen));
+    for (Bit = 0; Bit < 32; Bit++) {
+      if (Seen & (1U << Bit)) {
+        DEBUG ((DEBUG_ERROR, "H1DisplayRefresh:   bit %u after %u ms\n", Bit, FirstMs[Bit] - 1));
+      }
+    }
+  }
+
+  MmioWrite32 (0x901110, 0);
+  MmioWrite32 (0x901118, 0xFFFFFFFF);
+}
+
 EFI_STATUS
 EFIAPI
 H1DisplayRefreshEntry (
@@ -96,6 +150,8 @@ H1DisplayRefreshEntry (
     WriteBackDataCacheRange (mKickerCode, EFI_PAGE_SIZE);   // the core starts with caches off
     InvalidateInstructionCacheRange (mKickerCode, EFI_PAGE_SIZE);
   }
+
+  MeasureFrame ();
 
   // Bring-up: start the kicker now, so its liveness shows up in the UEFI log.
   *(volatile UINT64 *)(UINTN)0xC00FF300 = 0;
