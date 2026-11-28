@@ -60,7 +60,10 @@ gMemoryDescriptor[] = {
   {"Ramoops",            0xC0000000, 0x00100000, AddMem, SYS_MEM, UNCACHEABLE, Reserv, UNCACHED_UNBUFFERED_XN},
   {"LG Crash FB",        0xC0100000, 0x00C00000, AddMem, SYS_MEM, SYS_MEM_CAP, Reserv, WRITE_BACK_XN},
   {"RAM Partition",      0xC0D00000, 0x3F300000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
-  {"RAM Partition",     0x100000000, 0x80000000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
+  // DDR ends at 0x17E4BFFFF for HLOS (LG kernel /proc/iomem: "c0100000-17e4bffff
+  // : System RAM"): the top 0x1B40000 is a secure carve-out. Describing it as
+  // RAM made Windows reset the board ~0.2 s after ExitBootServices.
+  {"RAM Partition",     0x100000000, 0x7E4C0000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
 
   // Other Memory Regions
   {"IMEM Base",          0x06680000, 0x00040000, NoHob,  MMAP_IO, INITIALIZED, Conv,   NS_DEVICE},
