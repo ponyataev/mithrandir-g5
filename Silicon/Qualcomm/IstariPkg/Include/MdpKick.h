@@ -26,8 +26,12 @@
 // time of the last kick is shared by every module through uncached RAM in
 // LG's ramoops carve-out (next to the UEFI-run flag).
 #define MDP_KICK_LAST_ADDR    0xC00FF200UL
-#define MDP_KICK_MIN_TICKS    (50 * 19200)   // 50 ms: one 1440x2560 command-mode frame takes > 20 ms
-#define MDP_AUTOREFRESH_FLAG  0xC00FF208UL   // != 0: hardware auto-refresh is on, never kick
+#define MDP_KICK_MIN_TICKS    (20 * 19200)   // 20 ms between kicks (a frame takes ~12 ms)
+#define MDP_AUTOREFRESH_FLAG  0xC00FF208UL
+#define MDP_INTR_EN           0x00901010UL   // mainline mdp5: MDP + 0x10
+#define MDP_INTR_STATUS       0x00901014UL
+#define MDP_INTR_CLEAR        0x00901018UL
+#define MDP_PP01_DONE         0x300          // PING_PONG_0_DONE | PING_PONG_1_DONE   // != 0: hardware auto-refresh is on, never kick
 
 STATIC inline
 UINT64
@@ -60,7 +64,15 @@ MdpKickCommandModeFrame (
   if ((*Last != 0) && (Now >= *Last)) {
     while (MdpKickNow () - *Last < MDP_KICK_MIN_TICKS) {
     }
+
+    // Previous frame done on both ping-pongs (~12 ms), or give up after 100 ms
+    while (((MmioRead32 (MDP_INTR_STATUS) & MDP_PP01_DONE) != MDP_PP01_DONE) &&
+           (MdpKickNow () - *Last < 100 * 19200)) {
+    }
   }
+
+  // A START while PP_DONE is still pending wedges the CTL: acknowledge first
+  MmioWrite32 (MDP_INTR_CLEAR, MDP_PP01_DONE);
 
   for (Ctl = 0; Ctl < MDP_KICK_CTL_COUNT; Ctl++) {
     Base = MDP_KICK_CTL_BASE + Ctl * MDP_KICK_CTL_STRIDE;

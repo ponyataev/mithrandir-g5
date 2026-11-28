@@ -184,6 +184,8 @@ OnReadyToBoot (
     }
   }
 
+  DEBUG ((DEBUG_ERROR, "BringupMarker: kicker frames done %lu, timeouts %lu\n",
+          *(volatile UINT64 *)(UINTN)0xC00FF340, *(volatile UINT64 *)(UINTN)0xC00FF348));
   OnAutoReboot (NULL, NULL);
 #endif
 
