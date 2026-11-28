@@ -10,7 +10,6 @@
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
 #include <Library/IoLib.h>
-#include <Library/UefiRuntimeServicesTableLib.h>
 #include <Library/ArmLib.h>
 #include <Protocol/HardwareInterrupt.h>
 
@@ -76,9 +75,22 @@ OnAutoReboot (
   IN VOID       *Context
   )
 {
-  DEBUG ((DEBUG_ERROR, "BringupMarker: bring-up auto reboot (warm) -> TWRP\n"));
-  MmioWrite32 (0x09830008, 0);   // APSS WDT0_EN = 0
-  gRT->ResetSystem (EfiResetWarm, EFI_SUCCESS, 0, NULL);
+  // A PSCI reset left bit errors in the ramoops log (DRAM not kept in self
+  // refresh); a watchdog bite keeps DRAM intact. Before biting, record what
+  // decides the boot path (crash/dload vs normal) and ask for a normal one.
+  // (TCSR_BOOT_MISC_DETECT at 0x7B3000 is secure-only: reading it hangs.)
+  DEBUG ((DEBUG_ERROR, "BringupMarker: before reboot: IMEM[0]=0x%x IMEM[4]=0x%x dload_type=0x%x restart_reason=0x%x\n",
+          MmioRead32 (0x066BF000), MmioRead32 (0x066BF004), MmioRead32 (0x066BF018), MmioRead32 (0x066BF65C)));
+  MmioWrite32 (0x066BF65C, 0x77665501);   // restart reason: normal reboot
+  DEBUG ((DEBUG_ERROR, "BringupMarker: bring-up auto reboot (WDT bite) -> TWRP\n"));
+
+  MmioWrite32 (0x09830008, 0);            // WDT0_EN = 0
+  MmioWrite32 (0x09830010, 0xFFFFF);      // bark: far away
+  MmioWrite32 (0x09830014, 0x100);        // bite: ~8 ms
+  MmioWrite32 (0x09830004, 1);            // reset count
+  MmioWrite32 (0x09830008, 1);            // enable
+  for ( ; ; ) {
+  }
 }
 
 STATIC
