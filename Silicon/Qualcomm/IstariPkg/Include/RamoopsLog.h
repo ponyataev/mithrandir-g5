@@ -65,6 +65,33 @@ RamoopsWrite (
   Pos  = Hdr->Start;
   Size = Hdr->Size;
   while (Length--) {
+    // New line: prefix "[sss.mmm] " seconds since power-on (CNTPCT, 19.2 MHz)
+    if ((Pos == 0) || (Data[Pos - 1] == '\n')) {
+      UINT64  Ticks, Ms;
+      CHAR8   Stamp[12];
+      UINTN   I;
+
+      __asm__ volatile ("isb; mrs %0, cntpct_el0" : "=r" (Ticks));
+      Ms       = Ticks / 19200;
+      Stamp[0] = '[';
+      Stamp[1] = (CHAR8)('0' + (Ms / 100000) % 10);
+      Stamp[2] = (CHAR8)('0' + (Ms / 10000) % 10);
+      Stamp[3] = (CHAR8)('0' + (Ms / 1000) % 10);
+      Stamp[4] = '.';
+      Stamp[5] = (CHAR8)('0' + (Ms / 100) % 10);
+      Stamp[6] = (CHAR8)('0' + (Ms / 10) % 10);
+      Stamp[7] = (CHAR8)('0' + Ms % 10);
+      Stamp[8] = ']';
+      Stamp[9] = ' ';
+      for (I = 0; I < 10; I++) {
+        Data[Pos] = (UINT8)Stamp[I];
+        Pos       = (Pos + 1 == RAMOOPS_CAP) ? 0 : Pos + 1;
+        if (Size < RAMOOPS_CAP) {
+          Size++;
+        }
+      }
+    }
+
     Data[Pos] = (UINT8)*Buffer++;
     Pos       = (Pos + 1 == RAMOOPS_CAP) ? 0 : Pos + 1;
     if (Size < RAMOOPS_CAP) {

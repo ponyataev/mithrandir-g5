@@ -220,15 +220,27 @@ MdpConvertTo32bpp (
 #define WDT_BITE             0x14
 #define WDT_HZ               32768
 
+//
+// BARK/BITE are 20-bit tick counts (max 0xFFFFF = 32 s at 32768 Hz). The first
+// version wrote 35 s = 0x118000 into BITE, which the hardware truncated to
+// 0x18000 = 3 s: every boot was reset 3 s after SEC, which looked like random
+// "hangs" in whatever driver happened to run at that moment.
+//
+#define WDT_MAX_TICKS        0xFFFFF
+
 STATIC
 VOID
 ArmHangWatchdog (
-  IN UINT32  Seconds
+  IN UINT32  BarkSeconds,
+  IN UINT32  BiteSeconds
   )
 {
+  UINT32  Bark = MIN (BarkSeconds * WDT_HZ, WDT_MAX_TICKS);
+  UINT32  Bite = MIN (BiteSeconds * WDT_HZ, WDT_MAX_TICKS);
+
   MmioWrite32 (APSS_WDT_BASE + WDT_EN, 0);
-  MmioWrite32 (APSS_WDT_BASE + WDT_BARK, Seconds * WDT_HZ);
-  MmioWrite32 (APSS_WDT_BASE + WDT_BITE, (Seconds + 5) * WDT_HZ);
+  MmioWrite32 (APSS_WDT_BASE + WDT_BARK, Bark);
+  MmioWrite32 (APSS_WDT_BASE + WDT_BITE, Bite);
   MmioWrite32 (APSS_WDT_BASE + WDT_RST, 1);
   MmioWrite32 (APSS_WDT_BASE + WDT_EN, 1);
 }
@@ -270,8 +282,8 @@ PlatformInitialize (
 
   // Hang detector: no petting anywhere, so a stuck boot bites in ~35 s and
   // the next boot shows this log. TODO: stop it once BDS is reached.
-  ArmHangWatchdog (30);
-  RamoopsWriteString ("IstariSEC: hang watchdog armed (30 s bark, 35 s bite)\n");
+  ArmHangWatchdog (25, 31);
+  RamoopsWriteString ("IstariSEC: hang watchdog armed (25 s bark, 31 s bite)\n");
 
   if (FeaturePcdGet (PcdMdpConvertTo32bpp)) {
     MdpConvertTo32bpp ();

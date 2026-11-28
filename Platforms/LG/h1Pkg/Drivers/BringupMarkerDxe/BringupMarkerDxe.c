@@ -33,7 +33,6 @@ OnWdtBark (
           SystemContext.SystemContextAArch64->ELR, SystemContext.SystemContextAArch64->SPSR,
           SystemContext.SystemContextAArch64->SP, SystemContext.SystemContextAArch64->LR,
           mBeat, mInNotify, Dbg[0], Dbg[1], Dbg[2], Dbg[3]));
-  MmioWrite32 (0x09830010, 30 * 32768);   // bark back to 30 s
   MmioWrite32 (0x09830004, 1);            // pet
   mHw->EndOfInterrupt (mHw, Source);
 }
