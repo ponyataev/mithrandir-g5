@@ -83,6 +83,9 @@ READ_LOCK_STATUS   = TRUE
   !include Include/DXE.inc
   !include Include/RAW.inc
 
+  # Bring-up: milestone + heartbeat log
+  INF h1Pkg/Drivers/BringupMarkerDxe/BringupMarkerDxe.inf
+
   # RAM: described statically in MemoryMapLib (no SMEM RAM-partition query)
 
   # SmBios

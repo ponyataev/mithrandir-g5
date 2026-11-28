@@ -80,6 +80,8 @@
   ConfigurationMapLib|h1Pkg/Library/ConfigurationMapLib/ConfigurationMapLib.inf
 
 [Components]
+  h1Pkg/Drivers/BringupMarkerDxe/BringupMarkerDxe.inf
+
   #
   # ACPI Tables
   #
