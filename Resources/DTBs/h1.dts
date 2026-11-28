@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+//
+// Stub DTB appended to the UEFI "kernel" so LG's aboot (LK) accepts the boot
+// image: it selects an appended DTB by qcom,msm-id / qcom,board-id /
+// qcom,pmic-id and then edits /memory and /chosen in it. UEFI itself does
+// not use it. IDs copied from the stock LG H850/H860 device trees
+// (board-id = (hw_rev << 8) | 8 for every hardware revision).
+/dts-v1/;
+
+/ {
+	#address-cells = <2>;
+	#size-cells = <2>;
+	model = "LG G5 (UEFI)";
+	compatible = "lg,h1", "qcom,msm8996";
+
+	qcom,msm-id = <0xf6 0x30001>, <0xf6 0x30000>;
+	qcom,pmic-id = <0x20009 0x10013 0x00 0x00>;
+	qcom,board-id = <0x008 0>, <0x108 0>, <0x208 0>, <0x308 0>, <0x408 0>,
+			<0x508 0>, <0x608 0>, <0x708 0>, <0x808 0>, <0x908 0>,
+			<0xa08 0>, <0xb08 0>, <0xc08 0>, <0xd08 0>, <0xe08 0>,
+			<0xf08 0>;
+
+	chosen {
+	};
+
+	memory {
+		device_type = "memory";
+		reg = <0 0 0 0>;
+	};
+};

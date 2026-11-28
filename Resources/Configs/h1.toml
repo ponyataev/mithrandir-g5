@@ -1,0 +1,26 @@
+#
+# LG G5 (h1), Qualcomm MSM8996. Booted by LG's aboot (LK) as an Android boot
+# image: BootShim (with an ARM64 kernel header) + UEFI FD, gzip'ed, with a
+# stub DTB appended. Addresses are the stock LG boot.img header values.
+#
+
+[boot_shim]
+requires_kernel_header = true
+
+# Must match "UEFI FD" in h1Pkg/Library/MemoryMapLib
+[uefi_fd]
+base = 0x92000000
+size = 0x400000
+
+[boot_image_kernel]
+kernel_compression = "gzip"
+append_dtb         = true
+
+# stock: kernel 0x80008000, ramdisk 0x82200000, second 0x80f00000, tags 0x80000100
+[boot_image]
+header_version = 0
+base           = 0x80000000
+kernel_offset  = 0x00008000
+ramdisk_offset = 0x02200000
+second_offset  = 0x00f00000
+tags_offset    = 0x00000100

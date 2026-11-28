@@ -1,0 +1,186 @@
+/** @file
+ *
+ *  MSM8996 SEC-phase platform initialisation.
+ *
+ *  Runs first in SiliciumPkg's Sec, before the MMU is on and before
+ *  FrameBufferSerialPortLib draws anything:
+ *
+ *   1. disables the APSS watchdog armed by the previous stage;
+ *   2. converts the display pipeline aboot left running from RGB888 to
+ *      XRGB8888, so cont_splash_mem becomes a linear 32 bpp framebuffer
+ *      (what GOP, FrameBufferSerialPortLib and Windows' BasicDisplay need);
+ *   3. for command-mode panels (the LG G5's LG4946 is one), arms ping-pong
+ *      auto-refresh so the panel keeps updating with nobody kicking
+ *      CTL_START, including after ExitBootServices.
+ *
+ *  The DSI link, PLLs and the panel itself are not touched. Every pipe is
+ *  discovered at run time from what aboot programmed, nothing is assumed
+ *  about which SSPP/CTL/PP aboot chose.
+ *
+ *  MDP5 layout: mainline drm/msm mdp5_cfg for msm8x96 (MDP = MDSS + 0x1000).
+ *
+ *  SPDX-License-Identifier: BSD-2-Clause-Patent
+ *
+ **/
+
+#include <Library/IoLib.h>
+#include <Library/PcdLib.h>
+#include <Library/PlatformSecLib.h>
+#include <Library/MemoryMapHelperLib.h>
+
+#include "PlatformRegisters.h"
+
+STATIC CONST UINT32  mPipeOffsets[] = {
+  0x04000, 0x06000, 0x08000, 0x0A000,   // VIG0..3
+  0x14000, 0x16000, 0x18000, 0x1A000,   // RGB0..3
+  0x24000, 0x26000                      // DMA0..1
+};
+
+STATIC CONST UINT32  mPipeFlushBits[] = {
+  BIT0,  BIT1,  BIT2,  BIT18,
+  BIT3,  BIT4,  BIT5,  BIT19,
+  BIT11, BIT12
+};
+
+STATIC CONST UINT32  mPpOffsets[] = { 0x70000, 0x70800, 0x72000, 0x72800 };
+
+STATIC
+VOID
+DisableWatchDogTimer (
+  VOID
+  )
+{
+  EFI_MEMORY_REGION_DESCRIPTOR  Region;
+
+  if (!EFI_ERROR (LocateMemoryRegionByName ("APSS_WDT", &Region))) {
+    MmioWrite32 (Region.Address + APSS_WDT_ENABLE_OFFSET, 0);
+  }
+}
+
+STATIC
+VOID
+CrudeDelay (
+  IN UINTN  Loops
+  )
+{
+  volatile UINTN  Count;
+
+  for (Count = 0; Count < Loops; Count++) {
+  }
+}
+
+STATIC
+VOID
+MdpConvertTo32bpp (
+  VOID
+  )
+{
+  EFI_MEMORY_REGION_DESCRIPTOR  Fb;
+  UINTN                         Index, Ctl, Lm, Pp;
+  UINTN                         Pipe;
+  UINT32                        Addr, Format, Stride, NewStride, Offset, Layer;
+  UINT32                        FlushMask  = 0;
+  UINT32                        CmdCtlMask = 0;
+  UINT64                        *Ptr, *End;
+
+  if (EFI_ERROR (LocateMemoryRegionByName ("Display Reserved", &Fb))) {
+    return;
+  }
+
+  for (Index = 0; Index < ARRAY_SIZE (mPipeOffsets); Index++) {
+    Pipe   = MDP_BASE + mPipeOffsets[Index];
+    Addr   = MmioRead32 (Pipe + SSPP_SRC0_ADDR);
+    Format = MmioRead32 (Pipe + SSPP_SRC_FORMAT);
+    Stride = MmioRead32 (Pipe + SSPP_SRC_STRIDE_A) & 0xFFFF;
+
+    if ((Addr < Fb.Address) || (Addr >= Fb.Address + Fb.Length)) {
+      continue;   // not scanning out of the splash buffer
+    }
+
+    if ((SRC_FORMAT_CPP (Format) != 3) || (Stride == 0)) {
+      continue;   // already 32 bpp, or something we do not understand
+    }
+
+    // A right-half pipe of a split display can point into the middle of a
+    // line: keep its pixel X/Y, rescale the byte offset.
+    NewStride = Stride / 3 * 4;
+    Offset    = Addr - (UINT32)Fb.Address;
+    Addr      = (UINT32)Fb.Address + (Offset / Stride) * NewStride + ((Offset % Stride) / 3) * 4;
+
+    MmioWrite32 (Pipe + SSPP_SRC0_ADDR, Addr);
+    MmioWrite32 (Pipe + SSPP_SRC_STRIDE_A, (MmioRead32 (Pipe + SSPP_SRC_STRIDE_A) & 0xFFFF0000) | NewStride);
+    MmioWrite32 (Pipe + SSPP_SRC_FORMAT, SRC_FORMAT_XRGB8888);
+    MmioWrite32 (Pipe + SSPP_SRC_UNPACK, SRC_UNPACK_BGRX);
+    FlushMask |= mPipeFlushBits[Index];
+  }
+
+  if (FlushMask == 0) {
+    return;   // nothing (left) to convert: no splash, or already done
+  }
+
+  // The 24 bpp picture is meaningless as 32 bpp: start from black. 64-bit
+  // aligned stores only, the MMU is still off.
+  Ptr = (UINT64 *)(UINTN)Fb.Address;
+  End = (UINT64 *)(UINTN)(Fb.Address + Fb.Length);
+  while (Ptr < End) {
+    *Ptr++ = 0;
+  }
+
+  for (Ctl = 0; Ctl < MDP_NUM_CTL; Ctl++) {
+    Layer = 0;
+    for (Lm = 0; Lm < 5; Lm++) {
+      Layer |= MmioRead32 (MDP_CTL (Ctl) + CTL_LAYER (Lm));
+    }
+
+    if (Layer == 0) {
+      continue;   // CTL not driving any mixer
+    }
+
+    MmioWrite32 (MDP_CTL (Ctl) + CTL_FLUSH, FlushMask);
+    if (MmioRead32 (MDP_CTL (Ctl) + CTL_OP_MODE) & CTL_OP_CMD_MODE) {
+      CmdCtlMask |= 1U << Ctl;
+    }
+  }
+
+  if (CmdCtlMask == 0) {
+    return;   // video mode: the flush takes effect at the next vsync
+  }
+
+  // Command mode: push one frame so the flush is applied...
+  for (Ctl = 0; Ctl < MDP_NUM_CTL; Ctl++) {
+    if (CmdCtlMask & (1U << Ctl)) {
+      MmioWrite32 (MDP_CTL (Ctl) + CTL_START, 1);
+    }
+  }
+
+  if (!FeaturePcdGet (PcdMdpAutoRefresh)) {
+    return;
+  }
+
+  CrudeDelay (20000000);   // >1 frame, no timer services yet
+
+  // ...then let every tear-checked ping-pong re-trigger itself on each TE.
+  for (Pp = 0; Pp < ARRAY_SIZE (mPpOffsets); Pp++) {
+    if (MmioRead32 (MDP_BASE + mPpOffsets[Pp] + PP_TEAR_CHECK_EN) & BIT0) {
+      MmioWrite32 (MDP_BASE + mPpOffsets[Pp] + PP_AUTOREFRESH_CONFIG, PP_AUTOREFRESH_EN | 1);
+    }
+  }
+
+  for (Ctl = 0; Ctl < MDP_NUM_CTL; Ctl++) {
+    if (CmdCtlMask & (1U << Ctl)) {
+      MmioWrite32 (MDP_CTL (Ctl) + CTL_START, 1);
+    }
+  }
+}
+
+VOID
+PlatformInitialize (
+  VOID
+  )
+{
+  DisableWatchDogTimer ();
+
+  if (FeaturePcdGet (PcdMdpConvertTo32bpp)) {
+    MdpConvertTo32bpp ();
+  }
+}

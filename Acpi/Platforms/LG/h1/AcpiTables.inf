@@ -1,0 +1,13 @@
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = AcpiTables
+  FILE_GUID                      = 5D1F3A82-6E4B-4C97-B0A3-29E71C84F6D5
+  MODULE_TYPE                    = USER_DEFINED
+  VERSION_STRING                 = 1.0
+
+[Binaries]
+  ASL|Common/SSDT.aml
+  ASL|Istari/APIC.aml
+  ASL|Istari/DSDT_Minimal.aml
+  ASL|Istari/FACP.aml
+  ASL|Istari/GTDT.aml

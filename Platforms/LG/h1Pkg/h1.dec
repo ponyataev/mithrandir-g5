@@ -1,0 +1,10 @@
+##
+#  LG G5 (h1) platform package.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  DEC_SPECIFICATION              = 0x0001001A
+  PACKAGE_NAME                   = h1Pkg
+  PACKAGE_GUID                   = 2B7E5D90-61C4-4A3F-8E1B-C49F0A6D73E2
+  PACKAGE_VERSION                = 0.1
