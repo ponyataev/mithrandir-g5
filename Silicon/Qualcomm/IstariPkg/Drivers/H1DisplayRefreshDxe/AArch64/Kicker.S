@@ -48,6 +48,8 @@ ASM_PFX (H1KickerStart):
   subs  x19, x19, #4
   b.ge  7b
 6:
+  ldr   x26, [x16, #0x30]   // bring-up: pause flag (0xC00FF330)
+  cbnz  x26, 1b
   add   x9, x9, #1
   cmp   x9, #10
   b.lo  4f

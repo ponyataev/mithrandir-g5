@@ -134,17 +134,54 @@ OnReadyToBoot (
       gBS->Stall (300 * 1000);
     }
 
-    // 2) 10 s of CPU0 kicks (50 ms apart) while the kicker keeps drawing
-    DEBUG ((DEBUG_ERROR, "BringupMarker: CPU0 kicks the panel for 10 s now\n"));
-    *(volatile UINT64 *)MDP_AUTOREFRESH_FLAG = 0;
-    for (Round = 0; Round < 200; Round++) {
-      MdpKickCommandModeFrame ();
-      gBS->Stall (50 * 1000);
-    }
+    // 2) Measure a command-mode frame: pause the kicker, then from CPU0 kick
+    //    both CTLs and watch the MDP interrupt status (MDP base 0x901000:
+    //    INTR_EN +0x110, INTR_STATUS +0x114, INTR_CLEAR +0x118).
+    {
+      UINTN   Try, Bit;
+      UINT64  T0, Now;
+      UINT32  Status, Seen;
+      UINT32  FirstMs[32];
 
-    *(volatile UINT64 *)MDP_AUTOREFRESH_FLAG = 1;
-    DEBUG ((DEBUG_ERROR, "BringupMarker: CPU0 kicks stopped, 10 s of kicker only\n"));
-    gBS->Stall (10 * 1000 * 1000);
+      *(volatile UINT64 *)(UINTN)0xC00FF330 = 1;   // pause the kicker
+      gBS->Stall (300 * 1000);
+      DEBUG ((DEBUG_ERROR, "BringupMarker: INTR_EN=0x%x INTR_STATUS=0x%x\n", MmioRead32 (0x901110), MmioRead32 (0x901114)));
+      MmioWrite32 (0x901110, 0xFFFFFFFF);          // latch everything (no GIC routing in UEFI)
+      for (Try = 0; Try < 4; Try++) {
+        MmioWrite32 (0x901118, 0xFFFFFFFF);
+        gBS->Stall (5 * 1000);
+        Seen = 0;
+        for (Bit = 0; Bit < 32; Bit++) {
+          FirstMs[Bit] = 0;
+        }
+
+        *(volatile UINT64 *)MDP_AUTOREFRESH_FLAG = 0;
+        *(volatile UINT64 *)(UINTN)MDP_KICK_LAST_ADDR = 0;
+        MdpKickCommandModeFrame ();
+        __asm__ volatile ("isb; mrs %0, cntpct_el0" : "=r" (T0));
+        do {
+          __asm__ volatile ("isb; mrs %0, cntpct_el0" : "=r" (Now));
+          Status = MmioRead32 (0x901114);
+          for (Bit = 0; Bit < 32; Bit++) {
+            if ((Status & (1U << Bit)) && !(Seen & (1U << Bit))) {
+              FirstMs[Bit] = (UINT32)((Now - T0) / 19200) + 1;
+            }
+          }
+
+          Seen |= Status;
+        } while (Now - T0 < 400ULL * 19200);
+
+        DEBUG ((DEBUG_ERROR, "BringupMarker: kick %u: INTR bits seen 0x%08x\n", Try, Seen));
+        for (Bit = 0; Bit < 32; Bit++) {
+          if (Seen & (1U << Bit)) {
+            DEBUG ((DEBUG_ERROR, "BringupMarker:   bit %u first after %u ms\n", Bit, FirstMs[Bit] - 1));
+          }
+        }
+      }
+
+      *(volatile UINT64 *)MDP_AUTOREFRESH_FLAG = 1;
+      *(volatile UINT64 *)(UINTN)0xC00FF330 = 0;   // resume the kicker
+    }
   }
 
   OnAutoReboot (NULL, NULL);

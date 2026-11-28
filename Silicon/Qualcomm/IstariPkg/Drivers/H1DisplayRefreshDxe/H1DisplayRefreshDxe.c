@@ -100,6 +100,7 @@ H1DisplayRefreshEntry (
   // Bring-up: start the kicker now, so its liveness shows up in the UEFI log.
   *(volatile UINT64 *)(UINTN)0xC00FF300 = 0;
   *(volatile UINT64 *)(UINTN)0xC00FF310 = 0;
+  *(volatile UINT64 *)(UINTN)0xC00FF330 = 0;   // kicker not paused
   StartKicker ();
   if (mKickerCode != NULL) {
     // Only the kicker core pushes frames from now on (two sources tear).
