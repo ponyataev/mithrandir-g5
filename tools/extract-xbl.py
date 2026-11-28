@@ -73,7 +73,9 @@ def main():
         if 'depex' in f:
             open(os.path.join(d, n + '.depex'), 'wb').write(f['depex'])
             depex = f'  DXE_DEPEX|{n}.depex|*\n'
-        mtype = {0x0b: 'DXE_DRIVER', 0x0c: 'DXE_RUNTIME_DRIVER'}.get(subsystem(f['pe']), 'DXE_DRIVER')
+        # Silicium only has a binary rule for DXE_DRIVER; the FFS type (DRIVER)
+        # is the same for runtime drivers and the PE subsystem is kept.
+        mtype = 'DXE_DRIVER'
         open(os.path.join(d, n + '.inf'), 'w').write(
             INF.format(name=n, guid=str(f['guid']).upper(), mtype=mtype, depex=depex))
         print(f'{n:24} {mtype:20} {f["guid"]}')
