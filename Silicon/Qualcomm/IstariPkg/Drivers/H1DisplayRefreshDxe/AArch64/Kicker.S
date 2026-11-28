@@ -57,11 +57,26 @@ ASM_PFX (H1KickerStart):
   ldr   x21, 15f
   cmp   x10, x20
   csel  x10, x21, x20, eq
-  ldr   x11, 11f                // framebuffer + offset of the block
-  mov   x12, #256               // rows
+  ldr   x11, 11f                // bottom-left block: red / green
+  bl    9998f
+  // bottom-right block: blue / white, toggling with the left one
+  ldr   x22, 16f
+  ldr   x23, 17f
+  cmp   x10, x20
+  csel  x24, x22, x23, eq
+  mov   x25, x10
+  mov   x10, x24
+  ldr   x11, 18f
+  bl    9998f
+  mov   x10, x25
+  b     4f
+
+  // fill 256 x 256 pixels at x11 with x10 (two pixels per store)
+9998:
+  mov   x12, #256
 3:
   mov   x13, x11
-  mov   x14, #128               // 256 pixels = 128 x 8 bytes
+  mov   x14, #128
 5:
   str   x10, [x13], #8
   subs  x14, x14, #1
@@ -70,6 +85,7 @@ ASM_PFX (H1KickerStart):
   add   x11, x11, x15
   subs  x12, x12, #1
   b.ne  3b
+  ret
 4:
   // Record what this core reads back (bring-up), then kick both CTLs
   // unconditionally: aboot sets both up in command mode (MDP state dump).
@@ -86,9 +102,12 @@ ASM_PFX (H1KickerStart):
 .p2align 3
 9:  .quad 0x00902000
 10: .quad 960000                 // 50 ms: a full command-mode frame takes > 20 ms
-11: .quad (0x83401000 + (2560 - 256) * 5760 + (1440 - 256) * 4)   // bottom-right 256x256
+11: .quad (0x83401000 + (2560 - 256) * 5760)                       // bottom-left 256x256
+18: .quad (0x83401000 + (2560 - 256) * 5760 + (1440 - 256) * 4)   // bottom-right 256x256
 12: .quad 5760
 13: .quad 0xC00FF300
 14: .quad 0x00FF000000FF0000     // two red pixels
 15: .quad 0x0000FF000000FF00     // two green pixels
+16: .quad 0x000000FF000000FF     // two blue pixels
+17: .quad 0x00FFFFFF00FFFFFF     // two white pixels
 ASM_PFX (H1KickerEnd):
