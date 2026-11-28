@@ -52,16 +52,6 @@ OnHeartbeat (
   mInNotify--;
 }
 
-STATIC
-VOID
-EFIAPI
-OnMilestone (
-  IN EFI_EVENT  Event,
-  IN VOID       *Context
-  )
-{
-  DEBUG ((DEBUG_ERROR, "BringupMarker: %a\n", (CHAR8 *)Context));
-}
 
 //
 // Clean warm reset 15 s after EndOfDxe: the combo shim then boots TWRP (log in
