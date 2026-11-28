@@ -28,6 +28,8 @@
 #include <Library/PlatformSecLib.h>
 #include <Library/MemoryMapHelperLib.h>
 
+#include <RamoopsLog.h>
+
 #include "PlatformRegisters.h"
 
 STATIC CONST UINT32  mPipeOffsets[] = {
@@ -107,6 +109,14 @@ MdpConvertTo32bpp (
     Offset    = Addr - (UINT32)Fb.Address;
     Addr      = (UINT32)Fb.Address + (Offset / Stride) * NewStride + ((Offset % Stride) / 3) * 4;
 
+    RamoopsWriteString ("IstariSEC: pipe ");
+    RamoopsWriteHex (mPipeOffsets[Index]);
+    RamoopsWriteString (" fmt ");
+    RamoopsWriteHex (Format);
+    RamoopsWriteString (" stride ");
+    RamoopsWriteHex (Stride);
+    RamoopsWriteString ("\n");
+
     MmioWrite32 (Pipe + SSPP_SRC0_ADDR, Addr);
     MmioWrite32 (Pipe + SSPP_SRC_STRIDE_A, (MmioRead32 (Pipe + SSPP_SRC_STRIDE_A) & 0xFFFF0000) | NewStride);
     MmioWrite32 (Pipe + SSPP_SRC_FORMAT, SRC_FORMAT_XRGB8888);
@@ -142,6 +152,12 @@ MdpConvertTo32bpp (
     }
   }
 
+  RamoopsWriteString ("IstariSEC: flush ");
+  RamoopsWriteHex (FlushMask);
+  RamoopsWriteString (" cmd-ctls ");
+  RamoopsWriteHex (CmdCtlMask);
+  RamoopsWriteString ("\n");
+
   if (CmdCtlMask == 0) {
     return;   // video mode: the flush takes effect at the next vsync
   }
@@ -157,7 +173,7 @@ MdpConvertTo32bpp (
     return;
   }
 
-  CrudeDelay (20000000);   // >1 frame, no timer services yet
+  CrudeDelay (200000);     // >1 frame at uncached speed, no timer services yet
 
   // ...then let every tear-checked ping-pong re-trigger itself on each TE.
   for (Pp = 0; Pp < ARRAY_SIZE (mPpOffsets); Pp++) {
@@ -178,9 +194,15 @@ PlatformInitialize (
   VOID
   )
 {
+  // New log for this boot (survives the reset, TWRP: /sys/fs/pstore/console-ramoops)
+  RamoopsReset ();
+  RamoopsWriteString ("IstariSEC: entered, x0/dtb not kept\n");
+
   DisableWatchDogTimer ();
+  RamoopsWriteString ("IstariSEC: watchdog off\n");
 
   if (FeaturePcdGet (PcdMdpConvertTo32bpp)) {
     MdpConvertTo32bpp ();
+    RamoopsWriteString ("IstariSEC: display done\n");
   }
 }

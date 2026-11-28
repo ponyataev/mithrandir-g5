@@ -73,3 +73,8 @@
   # SEC Libraries
   #
   PlatformSecLib|IstariPkg/Library/PlatformSecLib/PlatformSecLib.inf
+
+!if $(TARGET) == DEBUG
+  # Screen + Linux ramoops console (read it from TWRP: /sys/fs/pstore/console-ramoops)
+  SerialPortLib|IstariPkg/Library/RamoopsFbSerialPortLib/RamoopsFbSerialPortLib.inf
+!endif

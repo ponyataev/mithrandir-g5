@@ -6,6 +6,8 @@
 
 [boot_shim]
 requires_kernel_header = true
+# LG aboot: stock Image header value (Silicium default would be FD_BASE)
+text_offset            = 0x80000
 
 # Must match "UEFI FD" in h1Pkg/Library/MemoryMapLib
 [uefi_fd]
@@ -19,6 +21,7 @@ append_dtb         = true
 # stock: kernel 0x80008000, ramdisk 0x82200000, second 0x80f00000, tags 0x80000100
 [boot_image]
 header_version = 0
+pagesize       = 4096          # stock LG boot.img; UFS blocks are 4 KiB
 base           = 0x80000000
 kernel_offset  = 0x00008000
 ramdisk_offset = 0x02200000

@@ -51,7 +51,9 @@ gMemoryDescriptor[] = {
   {"RAM Partition",      0xA0000000, 0x11C00000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
   {"Splash HDMI",        0xB1C00000, 0x02400000, AddMem, SYS_MEM, SYS_MEM_CAP, Reserv, WRITE_BACK_XN},
   {"RAM Partition",      0xB4000000, 0x0C000000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
-  {"LG Ramoops CrashFb", 0xC0000000, 0x00D00000, AddMem, SYS_MEM, SYS_MEM_CAP, Reserv, WRITE_BACK_XN},
+  // Uncached: UEFI writes its log here (IstariPkg RamoopsLog.h), it has to be in DRAM at reset
+  {"Ramoops",            0xC0000000, 0x00100000, AddMem, SYS_MEM, UNCACHEABLE, Reserv, UNCACHED_UNBUFFERED_XN},
+  {"LG Crash FB",        0xC0100000, 0x00C00000, AddMem, SYS_MEM, SYS_MEM_CAP, Reserv, WRITE_BACK_XN},
   {"RAM Partition",      0xC0D00000, 0x3F300000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
   {"RAM Partition",     0x100000000, 0x80000000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
 
