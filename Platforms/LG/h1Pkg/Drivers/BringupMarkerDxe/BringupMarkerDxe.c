@@ -12,6 +12,7 @@
 #include <Library/IoLib.h>
 #include <Library/ArmLib.h>
 #include <Protocol/HardwareInterrupt.h>
+#include <RamoopsLog.h>
 
 STATIC volatile UINTN  mBeat;
 STATIC volatile UINTN  mInNotify;
@@ -133,6 +134,16 @@ OnExitBootServices (
   }
 
   DEBUG ((DEBUG_ERROR, "BringupMarker: ExitBootServices: handing over to the OS, kicker kicks %lu\n", *(volatile UINT64 *)(UINTN)0xC00FF300));
+  {
+    // Placeholder the kicker core keeps overwriting with its kick count
+    // (20 ms each) after the OS took over: TWRP's pstore then shows how
+    // long the OS ran before the board reset.
+    volatile RAMOOPS_BUFFER_HEADER  *Hdr = (volatile RAMOOPS_BUFFER_HEADER *)RAMOOPS_CONSOLE_BASE;
+
+    RamoopsWriteString ("BringupMarker: kicker kicks at OS reset (hex, 20 ms each): ");
+    *(volatile UINT64 *)(UINTN)0xC00FF310 = RAMOOPS_CONSOLE_BASE + RAMOOPS_HDR + Hdr->Start;
+    RamoopsWriteString ("0000000000000000\n");
+  }
 }
 
 EFI_STATUS

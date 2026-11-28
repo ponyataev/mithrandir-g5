@@ -88,7 +88,6 @@ H1DisplayRefreshEntry (
     return Status;
   }
 
-  gBS->SetTimer (mRefreshEvent, TimerPeriodic, EFI_TIMER_PERIOD_MILLISECONDS (33));
 
   // Reserved page for the kicker loop the spare core runs after the OS took over.
   mKickerCode = AllocateReservedPages (1);
@@ -100,7 +99,14 @@ H1DisplayRefreshEntry (
 
   // Bring-up: start the kicker now, so its liveness shows up in the UEFI log.
   *(volatile UINT64 *)(UINTN)0xC00FF300 = 0;
+  *(volatile UINT64 *)(UINTN)0xC00FF310 = 0;
   StartKicker ();
+  if (mKickerCode != NULL) {
+    // Only the kicker core pushes frames from now on (two sources tear).
+    *(volatile UINT64 *)MDP_AUTOREFRESH_FLAG = 1;
+  } else {
+    gBS->SetTimer (mRefreshEvent, TimerPeriodic, EFI_TIMER_PERIOD_MILLISECONDS (33));
+  }
   gBS->CreateEventEx (EVT_NOTIFY_SIGNAL, TPL_NOTIFY, OnExitBootServices, NULL, &gEfiEventExitBootServicesGuid, &ExitEvent);
   DEBUG ((DEBUG_ERROR, "H1DisplayRefresh: command-mode panel refresh every 33 ms\n"));
   return EFI_SUCCESS;

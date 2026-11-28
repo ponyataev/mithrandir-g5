@@ -34,6 +34,20 @@ ASM_PFX (H1KickerStart):
   ldr   x17, [x16]
   add   x17, x17, #1
   str   x17, [x16]
+  ldr   x18, [x16, #0x10]     // if set: 16 ASCII hex digits in the ramoops log to update
+  cbz   x18, 6f
+  mov   x19, #60              // shift for the top nibble
+7:
+  lsr   x20, x17, x19
+  and   x20, x20, #0xF
+  cmp   x20, #10
+  add   x21, x20, #'0'
+  add   x22, x20, #('a' - 10)
+  csel  x20, x21, x22, lo
+  strb  w20, [x18], #1
+  subs  x19, x19, #4
+  b.ge  7b
+6:
   add   x9, x9, #1
   cmp   x9, #25
   b.lo  4f
