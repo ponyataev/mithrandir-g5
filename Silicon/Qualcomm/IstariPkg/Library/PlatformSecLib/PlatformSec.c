@@ -32,10 +32,20 @@
 
 #include "PlatformRegisters.h"
 
+//
+// Offsets relative to MDSS (0x900000), straight from the stock LG device tree:
+//   qcom,mdss-pipe-vig-off  = <0x5000 0x7000 0x9000 0xb000>
+//   qcom,mdss-pipe-rgb-off  = <0x15000 0x17000 0x19000 0x1b000>
+//   qcom,mdss-pipe-dma-off  = <0x25000 0x27000>
+//   qcom,mdss-ctl-off       = <0x2000 0x2200 0x2400 0x2600 0x2800>
+//   qcom,mdss-pingpong-off  = <0x71000 0x71800 0x72000 0x72800>
+// (An earlier version used mainline-style MDP-relative values and hit
+// 0x973000 for PP2: bus hang -> reset half a second after the black screen.)
+//
 STATIC CONST UINT32  mPipeOffsets[] = {
-  0x04000, 0x06000, 0x08000, 0x0A000,   // VIG0..3
-  0x14000, 0x16000, 0x18000, 0x1A000,   // RGB0..3
-  0x24000, 0x26000                      // DMA0..1
+  0x05000, 0x07000, 0x09000, 0x0B000,   // VIG0..3
+  0x15000, 0x17000, 0x19000, 0x1B000,   // RGB0..3
+  0x25000, 0x27000                      // DMA0..1
 };
 
 STATIC CONST UINT32  mPipeFlushBits[] = {
@@ -44,7 +54,7 @@ STATIC CONST UINT32  mPipeFlushBits[] = {
   BIT11, BIT12
 };
 
-STATIC CONST UINT32  mPpOffsets[] = { 0x70000, 0x70800, 0x72000, 0x72800 };
+STATIC CONST UINT32  mPpOffsets[] = { 0x71000, 0x71800, 0x72000, 0x72800 };
 
 STATIC
 VOID
@@ -90,7 +100,7 @@ MdpConvertTo32bpp (
   }
 
   for (Index = 0; Index < ARRAY_SIZE (mPipeOffsets); Index++) {
-    Pipe   = MDP_BASE + mPipeOffsets[Index];
+    Pipe   = MDSS_BASE + mPipeOffsets[Index];
     Addr   = MmioRead32 (Pipe + SSPP_SRC0_ADDR);
     Format = MmioRead32 (Pipe + SSPP_SRC_FORMAT);
     Stride = MmioRead32 (Pipe + SSPP_SRC_STRIDE_A) & 0xFFFF;
@@ -173,12 +183,16 @@ MdpConvertTo32bpp (
     return;
   }
 
+  RamoopsWriteString ("IstariSEC: frame kicked\n");
   CrudeDelay (200000);     // >1 frame at uncached speed, no timer services yet
 
   // ...then let every tear-checked ping-pong re-trigger itself on each TE.
   for (Pp = 0; Pp < ARRAY_SIZE (mPpOffsets); Pp++) {
-    if (MmioRead32 (MDP_BASE + mPpOffsets[Pp] + PP_TEAR_CHECK_EN) & BIT0) {
-      MmioWrite32 (MDP_BASE + mPpOffsets[Pp] + PP_AUTOREFRESH_CONFIG, PP_AUTOREFRESH_EN | 1);
+    RamoopsWriteString ("IstariSEC: pp ");
+    RamoopsWriteHex (mPpOffsets[Pp]);
+    RamoopsWriteString ("\n");
+    if (MmioRead32 (MDSS_BASE + mPpOffsets[Pp] + PP_TEAR_CHECK_EN) & BIT0) {
+      MmioWrite32 (MDSS_BASE + mPpOffsets[Pp] + PP_AUTOREFRESH_CONFIG, PP_AUTOREFRESH_EN | 1);
     }
   }
 
