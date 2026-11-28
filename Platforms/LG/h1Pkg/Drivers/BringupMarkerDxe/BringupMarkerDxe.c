@@ -72,6 +72,7 @@ OnAutoReboot (
   // (TCSR_BOOT_MISC_DETECT at 0x7B3000 is secure-only: reading it hangs.)
   DEBUG ((DEBUG_ERROR, "BringupMarker: before reboot: IMEM[0]=0x%x IMEM[4]=0x%x dload_type=0x%x restart_reason=0x%x\n",
           MmioRead32 (0x066BF000), MmioRead32 (0x066BF004), MmioRead32 (0x066BF018), MmioRead32 (0x066BF65C)));
+  DEBUG ((DEBUG_ERROR, "BringupMarker: kicker core kicks so far: %lu\n", *(volatile UINT64 *)(UINTN)0xC00FF300));
   MmioWrite32 (0x066BF65C, 0x77665501);   // restart reason: normal reboot
   DEBUG ((DEBUG_ERROR, "BringupMarker: bring-up auto reboot (WDT bite) -> TWRP\n"));
 

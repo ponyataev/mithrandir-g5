@@ -30,6 +30,10 @@ ASM_PFX (H1KickerStart):
   b.lo  1b
   mov   x2, x3
 
+  ldr   x16, 13f              // bring-up: total kick counter for the UEFI log
+  ldr   x17, [x16]
+  add   x17, x17, #1
+  str   x17, [x16]
   add   x9, x9, #1
   cmp   x9, #25
   b.lo  4f
@@ -64,4 +68,5 @@ ASM_PFX (H1KickerStart):
 10: .quad 384000
 11: .quad 0x83401000
 12: .quad 5760
+13: .quad 0xC00FF300
 ASM_PFX (H1KickerEnd):

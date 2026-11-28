@@ -40,15 +40,12 @@ OnRefresh (
 
 STATIC
 VOID
-EFIAPI
-OnExitBootServices (
-  IN EFI_EVENT  Event,
-  IN VOID       *Context
+StartKicker (
+  VOID
   )
 {
   ARM_SMC_ARGS  Args;
 
-  gBS->SetTimer (mRefreshEvent, TimerCancel, 0);
   if (mKickerCode == NULL) {
     return;
   }
@@ -61,6 +58,19 @@ OnExitBootServices (
   Args.Arg3 = 0;
   ArmCallSmc (&Args);
   DEBUG ((DEBUG_ERROR, "H1DisplayRefresh: kicker core 0x%x started at 0x%p: PSCI 0x%lx\n", KICKER_MPIDR, mKickerCode, Args.Arg0));
+}
+
+STATIC
+VOID
+EFIAPI
+OnExitBootServices (
+  IN EFI_EVENT  Event,
+  IN VOID       *Context
+  )
+{
+  gBS->SetTimer (mRefreshEvent, TimerCancel, 0);
+
+
 }
 
 EFI_STATUS
@@ -87,6 +97,10 @@ H1DisplayRefreshEntry (
     WriteBackDataCacheRange (mKickerCode, EFI_PAGE_SIZE);   // the core starts with caches off
     InvalidateInstructionCacheRange (mKickerCode, EFI_PAGE_SIZE);
   }
+
+  // Bring-up: start the kicker now, so its liveness shows up in the UEFI log.
+  *(volatile UINT64 *)(UINTN)0xC00FF300 = 0;
+  StartKicker ();
   gBS->CreateEventEx (EVT_NOTIFY_SIGNAL, TPL_NOTIFY, OnExitBootServices, NULL, &gEfiEventExitBootServicesGuid, &ExitEvent);
   DEBUG ((DEBUG_ERROR, "H1DisplayRefresh: command-mode panel refresh every 33 ms\n"));
   return EFI_SUCCESS;
