@@ -52,15 +52,15 @@ APRIORI DXE {
   INF Binaries/h1/QcomPkg/Drivers/SPMI/SPMI.inf
   INF Binaries/h1/QcomPkg/Drivers/PmicDxe/PmicDxe.inf
   INF Binaries/h1/QcomPkg/Drivers/AdcDxe/AdcDxe.inf
-  INF Binaries/h1/QcomPkg/Drivers/UsbfnDwc3Dxe/UsbfnDwc3Dxe.inf
+  # (bring-up) INF Binaries/h1/QcomPkg/Drivers/UsbfnDwc3Dxe/UsbfnDwc3Dxe.inf  -- UsbConfigDxe ASSERTs: "failed to open loaded image protocol"
 
   INF MdeModulePkg/Bus/Usb/UsbBusDxe/UsbBusDxe.inf
   INF MdeModulePkg/Bus/Usb/UsbKbDxe/UsbKbDxe.inf
   INF MdeModulePkg/Bus/Usb/UsbMassStorageDxe/UsbMassStorageDxe.inf
 
-  INF Binaries/h1/QcomPkg/Drivers/UsbMsdDxe/UsbMsdDxe.inf
-  INF Binaries/h1/QcomPkg/Drivers/UsbDeviceDxe/UsbDeviceDxe.inf
-  INF Binaries/h1/QcomPkg/Drivers/UsbConfigDxe/UsbConfigDxe.inf
+  # (bring-up) INF Binaries/h1/QcomPkg/Drivers/UsbMsdDxe/UsbMsdDxe.inf  -- UsbConfigDxe ASSERTs: "failed to open loaded image protocol"
+  # (bring-up) INF Binaries/h1/QcomPkg/Drivers/UsbDeviceDxe/UsbDeviceDxe.inf  -- UsbConfigDxe ASSERTs: "failed to open loaded image protocol"
+  # (bring-up) INF Binaries/h1/QcomPkg/Drivers/UsbConfigDxe/UsbConfigDxe.inf  -- UsbConfigDxe ASSERTs: "failed to open loaded image protocol"
 
   INF EmbeddedPkg/SimpleTextInOutSerial/SimpleTextInOutSerial.inf
   INF MdeModulePkg/Universal/Console/ConPlatformDxe/ConPlatformDxe.inf
@@ -76,7 +76,7 @@ APRIORI DXE {
   INF SiliciumPkg/Drivers/SimpleFbDxe/SimpleFbDxe.inf
 !endif
 
-  INF Binaries/h1/QcomPkg/Drivers/TzDxe/TzDxe.inf
-  INF Binaries/h1/QcomPkg/Drivers/HashDxe/HashDxe.inf
-  INF Binaries/h1/QcomPkg/Drivers/RngDxe/RngDxe.inf
+  # (bring-up) INF Binaries/h1/QcomPkg/Drivers/TzDxe/TzDxe.inf  -- ASSERT TzeLoaderDxe.c(685)
+  # (bring-up) INF Binaries/h1/QcomPkg/Drivers/HashDxe/HashDxe.inf  -- needs TzDxe
+  # (bring-up) INF Binaries/h1/QcomPkg/Drivers/RngDxe/RngDxe.inf  -- needs TzDxe
 }
