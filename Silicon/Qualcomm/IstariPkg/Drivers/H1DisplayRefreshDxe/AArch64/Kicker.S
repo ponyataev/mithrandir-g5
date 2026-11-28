@@ -2,8 +2,8 @@
 // Display kicker for the command-mode panel, run by a spare CPU core after
 // ExitBootServices (PSCI CPU_ON, MMU and caches off): every 20 ms write
 // CTL_START on CTL0/CTL1 when they are in command mode. Bring-up: every 25
-// kicks (0.5 s) toggle a 64x64 square at the top-left of the XRGB8888 GOP
-// buffer, so a blinking square proves the core is alive. Position
+// kicks (0.5 s) toggle a 256x256 red/green block at the bottom-right of the XRGB8888
+// GOP buffer, so a blinking block proves the core is alive. Position
 // independent; the DXE copies [H1KickerStart, H1KickerEnd) into reserved memory.
 //
 // SPDX-License-Identifier: BSD-2-Clause-Patent
@@ -52,12 +52,16 @@ ASM_PFX (H1KickerStart):
   cmp   x9, #25
   b.lo  4f
   mov   x9, #0
-  mvn   x10, x10                // toggle white / black
-  ldr   x11, 11f                // framebuffer
-  mov   x12, #64                // rows
+  // toggle red / green (BGRX: red = 0x00FF0000, green = 0x0000FF00)
+  ldr   x20, 14f
+  ldr   x21, 15f
+  cmp   x10, x20
+  csel  x10, x21, x20, eq
+  ldr   x11, 11f                // framebuffer + offset of the block
+  mov   x12, #256               // rows
 3:
   mov   x13, x11
-  mov   x14, #32                // 64 pixels = 32 x 8 bytes
+  mov   x14, #128               // 256 pixels = 128 x 8 bytes
 5:
   str   x10, [x13], #8
   subs  x14, x14, #1
@@ -82,7 +86,9 @@ ASM_PFX (H1KickerStart):
 .p2align 3
 9:  .quad 0x00902000
 10: .quad 384000
-11: .quad 0x83401000
+11: .quad (0x83401000 + (2560 - 256) * 5760 + (1440 - 256) * 4)   // bottom-right 256x256
 12: .quad 5760
 13: .quad 0xC00FF300
+14: .quad 0x00FF000000FF0000     // two red pixels
+15: .quad 0x0000FF000000FF00     // two green pixels
 ASM_PFX (H1KickerEnd):

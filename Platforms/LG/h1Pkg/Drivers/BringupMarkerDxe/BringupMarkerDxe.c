@@ -117,6 +117,13 @@ OnReadyToBoot (
     gBS->SetTimer (mAutoRebootTimer, TimerRelative, EFI_TIMER_PERIOD_SECONDS (120));
   }
 
+#ifdef H1_STOP_BEFORE_OS
+  DEBUG ((DEBUG_ERROR, "BringupMarker: diagnostic build, not starting the OS: kicker kicks %lu, CTL0/1 OP_MODE seen by kicker 0x%x/0x%x\n",
+          *(volatile UINT64 *)(UINTN)0xC00FF300, *(volatile UINT32 *)(UINTN)0xC00FF320, *(volatile UINT32 *)(UINTN)0xC00FF324));
+  gBS->Stall (20 * 1000 * 1000);   // time to look at the panel
+  OnAutoReboot (NULL, NULL);
+#endif
+
   DEBUG ((DEBUG_ERROR, "BringupMarker: ReadyToBoot: watchdog off, auto reboot in 120 s, kicker kicks %lu, kicker reads CTL0/1 OP_MODE 0x%x/0x%x\n", *(volatile UINT64 *)(UINTN)0xC00FF300, *(volatile UINT32 *)(UINTN)0xC00FF320, *(volatile UINT32 *)(UINTN)0xC00FF324));
 }
 
