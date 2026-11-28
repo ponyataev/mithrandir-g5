@@ -16,6 +16,7 @@
 STATIC volatile UINTN  mBeat;
 STATIC volatile UINTN  mInNotify;
 STATIC EFI_HARDWARE_INTERRUPT_PROTOCOL  *mHw;
+STATIC EFI_EVENT                        mAutoRebootTimer;
 
 #define WDT_BARK_INTID  60    // DT qcom,wdt@9830000 interrupts <0 0x1c ...> -> SPI 28
 
@@ -101,12 +102,46 @@ OnEndOfDxe (
   IN VOID       *Context
   )
 {
-  EFI_EVENT  Timer;
-
   DEBUG ((DEBUG_ERROR, "BringupMarker: EndOfDxe, auto reboot in 15 s\n"));
-  if (!EFI_ERROR (gBS->CreateEvent (EVT_TIMER | EVT_NOTIFY_SIGNAL, TPL_CALLBACK, OnAutoReboot, NULL, &Timer))) {
-    gBS->SetTimer (Timer, TimerRelative, EFI_TIMER_PERIOD_SECONDS (15));
+  if (!EFI_ERROR (gBS->CreateEvent (EVT_TIMER | EVT_NOTIFY_SIGNAL, TPL_CALLBACK, OnAutoReboot, NULL, &mAutoRebootTimer))) {
+    gBS->SetTimer (mAutoRebootTimer, TimerRelative, EFI_TIMER_PERIOD_SECONDS (15));
   }
+}
+
+//
+// An OS loader is about to run: the SEC hang watchdog would kill it, and the
+// 15 s auto reboot is too short for bootmgr to read a 300 MB boot.wim.
+//
+STATIC
+VOID
+EFIAPI
+OnReadyToBoot (
+  IN EFI_EVENT  Event,
+  IN VOID       *Context
+  )
+{
+  MmioWrite32 (0x09830008, 0);   // APSS WDT0_EN = 0
+  if (mAutoRebootTimer != NULL) {
+    gBS->SetTimer (mAutoRebootTimer, TimerRelative, EFI_TIMER_PERIOD_SECONDS (120));
+  }
+
+  DEBUG ((DEBUG_ERROR, "BringupMarker: ReadyToBoot: watchdog off, auto reboot in 120 s\n"));
+}
+
+STATIC
+VOID
+EFIAPI
+OnExitBootServices (
+  IN EFI_EVENT  Event,
+  IN VOID       *Context
+  )
+{
+  MmioWrite32 (0x09830008, 0);
+  if (mAutoRebootTimer != NULL) {
+    gBS->SetTimer (mAutoRebootTimer, TimerCancel, 0);
+  }
+
+  DEBUG ((DEBUG_ERROR, "BringupMarker: ExitBootServices: handing over to the OS\n"));
 }
 
 EFI_STATUS
@@ -131,8 +166,8 @@ BringupMarkerEntry (
   }
 
   gBS->CreateEventEx (EVT_NOTIFY_SIGNAL, TPL_CALLBACK, OnEndOfDxe, NULL, &gEfiEndOfDxeEventGroupGuid, &Event);
-  EfiCreateEventReadyToBootEx (TPL_CALLBACK, OnMilestone, "ReadyToBoot", &Event);
-  gBS->CreateEventEx (EVT_NOTIFY_SIGNAL, TPL_CALLBACK, OnMilestone, "ExitBootServices", &gEfiEventExitBootServicesGuid, &Event);
+  EfiCreateEventReadyToBootEx (TPL_CALLBACK, OnReadyToBoot, NULL, &Event);
+  gBS->CreateEventEx (EVT_NOTIFY_SIGNAL, TPL_CALLBACK, OnExitBootServices, NULL, &gEfiEventExitBootServicesGuid, &Event);
 
   if (!EFI_ERROR (gBS->CreateEvent (EVT_TIMER | EVT_NOTIFY_SIGNAL, TPL_CALLBACK, OnHeartbeat, NULL, &Event))) {
     gBS->SetTimer (Event, TimerPeriodic, EFI_TIMER_PERIOD_SECONDS (1));
