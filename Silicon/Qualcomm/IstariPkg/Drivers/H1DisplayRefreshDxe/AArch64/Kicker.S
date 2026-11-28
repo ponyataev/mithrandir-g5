@@ -67,14 +67,16 @@ ASM_PFX (H1KickerStart):
   subs  x12, x12, #1
   b.ne  3b
 4:
+  // Record what this core reads back (bring-up), then kick both CTLs
+  // unconditionally: aboot sets both up in command mode (MDP state dump).
   ldr   w6, [x1, #0x14]         // CTL0 OP_MODE
-  tbz   w6, #17, 2f
-  str   w7, [x1, #0x1c]         // CTL0 START
-2:
+  str   w6, [x16, #0x20]
   add   x8, x1, #0x200
   ldr   w6, [x8, #0x14]         // CTL1 OP_MODE
-  tbz   w6, #17, 1b
+  str   w6, [x16, #0x24]
+  str   w7, [x1, #0x1c]         // CTL0 START
   str   w7, [x8, #0x1c]         // CTL1 START
+  dsb   sy
   b     1b
 
 .p2align 3

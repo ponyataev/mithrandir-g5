@@ -117,7 +117,7 @@ OnReadyToBoot (
     gBS->SetTimer (mAutoRebootTimer, TimerRelative, EFI_TIMER_PERIOD_SECONDS (120));
   }
 
-  DEBUG ((DEBUG_ERROR, "BringupMarker: ReadyToBoot: watchdog off, auto reboot in 120 s, kicker kicks %lu\n", *(volatile UINT64 *)(UINTN)0xC00FF300));
+  DEBUG ((DEBUG_ERROR, "BringupMarker: ReadyToBoot: watchdog off, auto reboot in 120 s, kicker kicks %lu, kicker reads CTL0/1 OP_MODE 0x%x/0x%x\n", *(volatile UINT64 *)(UINTN)0xC00FF300, *(volatile UINT32 *)(UINTN)0xC00FF320, *(volatile UINT32 *)(UINTN)0xC00FF324));
 }
 
 STATIC
