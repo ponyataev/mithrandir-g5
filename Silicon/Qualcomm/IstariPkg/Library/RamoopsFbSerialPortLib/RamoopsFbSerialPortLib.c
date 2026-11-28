@@ -284,8 +284,10 @@ SerialPortWrite (
     ArmEnableInterrupts ();
   }
 
-  // Flush Frame Buffer
-  WriteBackInvalidateDataCacheRange ((VOID *)FbBase, FbLength);
+  // "Display Reserved" is mapped write-through (and the MMU may still be
+  // off): the pixels are already in DRAM, a 37 MB cache flush per line only
+  // made every log line cost tens of milliseconds. A barrier is enough.
+  ArmDataSynchronizationBarrier ();
 
   // Command-mode panel: nothing reaches the glass without a CTL_START
   MdpKickCommandModeFrame ();

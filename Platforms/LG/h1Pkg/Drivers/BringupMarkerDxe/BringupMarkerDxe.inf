@@ -12,6 +12,7 @@
 [Packages]
   MdePkg/MdePkg.dec
   ArmPkg/ArmPkg.dec
+  EmbeddedPkg/EmbeddedPkg.dec
 
 [LibraryClasses]
   UefiDriverEntryPoint
@@ -19,10 +20,14 @@
   UefiLib
   DebugLib
   ArmLib
+  IoLib
 
 [Guids]
   gEfiEndOfDxeEventGroupGuid
   gEfiEventExitBootServicesGuid
+
+[Protocols]
+  gHardwareInterruptProtocolGuid
 
 [Depex]
   gEfiTimerArchProtocolGuid

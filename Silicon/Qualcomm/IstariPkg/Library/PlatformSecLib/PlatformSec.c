@@ -260,6 +260,9 @@ PlatformInitialize (
   // board warm-resets, the shim boots the bundled TWRP kernel instead, and
   // TWRP shows this log in /sys/fs/pstore/console-ramoops.
   *(volatile UINT64 *)(UINTN)UEFI_RUN_FLAG_ADDR = UEFI_RUN_FLAG_MAGIC;
+  for (UINTN I = 0; I < 4; I++) {
+    ((volatile UINT64 *)(UINTN)(UEFI_RUN_FLAG_ADDR + 0x100))[I] = 0;   // GIC debug counters
+  }
 
   // New log for this boot (survives a warm reset)
   RamoopsReset ();

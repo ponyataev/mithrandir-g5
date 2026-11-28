@@ -9,9 +9,34 @@
 #include <Library/DebugLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
+#include <Library/IoLib.h>
 #include <Library/ArmLib.h>
+#include <Protocol/HardwareInterrupt.h>
 
-STATIC UINTN  mBeat;
+STATIC volatile UINTN  mBeat;
+STATIC volatile UINTN  mInNotify;
+STATIC EFI_HARDWARE_INTERRUPT_PROTOCOL  *mHw;
+
+#define WDT_BARK_INTID  60    // DT qcom,wdt@9830000 interrupts <0 0x1c ...> -> SPI 28
+
+STATIC
+VOID
+EFIAPI
+OnWdtBark (
+  IN HARDWARE_INTERRUPT_SOURCE  Source,
+  IN EFI_SYSTEM_CONTEXT         SystemContext
+  )
+{
+  volatile UINT64  *Dbg = (volatile UINT64 *)(UINTN)0xC00FF100;
+
+  DEBUG ((DEBUG_ERROR, "BringupMarker: WDT BARK: ELR=0x%lx SPSR=0x%lx SP=0x%lx LR=0x%lx beats %u in-notify %u irqs %lu depth %lu max %lu last %lu\n",
+          SystemContext.SystemContextAArch64->ELR, SystemContext.SystemContextAArch64->SPSR,
+          SystemContext.SystemContextAArch64->SP, SystemContext.SystemContextAArch64->LR,
+          mBeat, mInNotify, Dbg[0], Dbg[1], Dbg[2], Dbg[3]));
+  MmioWrite32 (0x09830010, 30 * 32768);   // bark back to 30 s
+  MmioWrite32 (0x09830004, 1);            // pet
+  mHw->EndOfInterrupt (mHw, Source);
+}
 
 STATIC
 VOID
@@ -21,8 +46,9 @@ OnHeartbeat (
   IN VOID       *Context
   )
 {
-  mBeat++;
-  DEBUG ((DEBUG_ERROR, "BringupMarker: heartbeat %u\n", mBeat));
+  mInNotify++;
+  mBeat++;     // no printing from timer context (test)
+  mInNotify--;
 }
 
 STATIC
@@ -46,38 +72,23 @@ BringupMarkerEntry (
   EFI_EVENT  Event;
 
   DEBUG ((DEBUG_ERROR, "BringupMarker: loaded\n"));
+  {
+    if (!EFI_ERROR (gBS->LocateProtocol (&gHardwareInterruptProtocolGuid, NULL, (VOID **)&mHw))) {
+      DEBUG ((DEBUG_ERROR, "BringupMarker: WDT bark handler: %r\n", mHw->RegisterInterruptSource (mHw, WDT_BARK_INTID, OnWdtBark)));
+    }
+
+  }
+  {
+    volatile UINT64  *Dbg = (volatile UINT64 *)(UINTN)0xC00FF100;
+    DEBUG ((DEBUG_ERROR, "BringupMarker: irqs so far %lu depth %lu max %lu last %lu\n", Dbg[0], Dbg[1], Dbg[2], Dbg[3]));
+  }
 
   gBS->CreateEventEx (EVT_NOTIFY_SIGNAL, TPL_CALLBACK, OnMilestone, "EndOfDxe", &gEfiEndOfDxeEventGroupGuid, &Event);
   EfiCreateEventReadyToBootEx (TPL_CALLBACK, OnMilestone, "ReadyToBoot", &Event);
   gBS->CreateEventEx (EVT_NOTIFY_SIGNAL, TPL_CALLBACK, OnMilestone, "ExitBootServices", &gEfiEventExitBootServicesGuid, &Event);
 
-  {
-    UINT64  Frq, Cnt;
-    __asm__ volatile ("mrs %0, cntfrq_el0" : "=r" (Frq));
-    __asm__ volatile ("isb; mrs %0, cntpct_el0" : "=r" (Cnt));
-    DEBUG ((DEBUG_ERROR, "BringupMarker: CNTFRQ_EL0=%lu CNTPCT=%lu TPL test...\n", Frq, Cnt));
-  }
-
-  gBS->Stall (100000);
-  DEBUG ((DEBUG_ERROR, "BringupMarker: Stall(100 ms) returned\n"));
-
-  {
-    UINT64  Start, Now;
-    UINTN   Printed = 0;
-
-    if (!EFI_ERROR (gBS->CreateEvent (EVT_TIMER | EVT_NOTIFY_SIGNAL, TPL_CALLBACK, OnHeartbeat, NULL, &Event))) {
-      gBS->SetTimer (Event, TimerPeriodic, EFI_TIMER_PERIOD_SECONDS (1));
-    }
-
-    DEBUG ((DEBUG_ERROR, "BringupMarker: periodic event armed, spinning 3 s on CNTVCT\n"));
-    __asm__ volatile ("isb; mrs %0, cntvct_el0" : "=r" (Start));
-    do {
-      __asm__ volatile ("isb; mrs %0, cntvct_el0" : "=r" (Now));
-      if ((Now - Start) / 19200000 > Printed) {
-        Printed++;
-        DEBUG ((DEBUG_ERROR, "BringupMarker: spin %u s, beats %u, DAIF %lx\n", Printed, mBeat, ArmGetInterruptState ()));
-      }
-    } while (Now - Start < 3ULL * 19200000);
+  if (!EFI_ERROR (gBS->CreateEvent (EVT_TIMER | EVT_NOTIFY_SIGNAL, TPL_CALLBACK, OnHeartbeat, NULL, &Event))) {
+    gBS->SetTimer (Event, TimerPeriodic, EFI_TIMER_PERIOD_SECONDS (1));
   }
 
   return EFI_SUCCESS;

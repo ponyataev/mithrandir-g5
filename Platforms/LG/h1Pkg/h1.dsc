@@ -50,6 +50,9 @@
   gSiliciumPkgTokenSpaceGuid.PcdFrameBufferWidth|1440
   gSiliciumPkgTokenSpaceGuid.PcdFrameBufferHeight|2560
 !if $(TARGET) == DEBUG
+  # Bring-up: ERROR | WARN | INFO | LOAD (ends up in ramoops for TWRP)
+  gEfiMdePkgTokenSpaceGuid.PcdDebugPrintErrorLevel|0x80000046
+
   # Debug: keep aboot's RGB888 pipeline and kick a frame per log line
   # (32 bpp + auto-refresh did not show anything on the LG4946 yet)
   gSiliciumPkgTokenSpaceGuid.PcdFrameBufferColorDepth|24
