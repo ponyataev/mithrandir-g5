@@ -10,6 +10,7 @@
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
 #include <Library/IoLib.h>
+#include <Library/UefiRuntimeServicesTableLib.h>
 #include <Library/ArmLib.h>
 #include <Protocol/HardwareInterrupt.h>
 
@@ -62,6 +63,40 @@ OnMilestone (
   DEBUG ((DEBUG_ERROR, "BringupMarker: %a\n", (CHAR8 *)Context));
 }
 
+//
+// Clean warm reset 15 s after EndOfDxe: the combo shim then boots TWRP (log in
+// pstore). A watchdog bite instead makes LG's aboot sometimes stop on its red
+// crash screen. The SEC hang watchdog is stopped first.
+//
+STATIC
+VOID
+EFIAPI
+OnAutoReboot (
+  IN EFI_EVENT  Event,
+  IN VOID       *Context
+  )
+{
+  DEBUG ((DEBUG_ERROR, "BringupMarker: bring-up auto reboot (warm) -> TWRP\n"));
+  MmioWrite32 (0x09830008, 0);   // APSS WDT0_EN = 0
+  gRT->ResetSystem (EfiResetWarm, EFI_SUCCESS, 0, NULL);
+}
+
+STATIC
+VOID
+EFIAPI
+OnEndOfDxe (
+  IN EFI_EVENT  Event,
+  IN VOID       *Context
+  )
+{
+  EFI_EVENT  Timer;
+
+  DEBUG ((DEBUG_ERROR, "BringupMarker: EndOfDxe, auto reboot in 15 s\n"));
+  if (!EFI_ERROR (gBS->CreateEvent (EVT_TIMER | EVT_NOTIFY_SIGNAL, TPL_CALLBACK, OnAutoReboot, NULL, &Timer))) {
+    gBS->SetTimer (Timer, TimerRelative, EFI_TIMER_PERIOD_SECONDS (15));
+  }
+}
+
 EFI_STATUS
 EFIAPI
 BringupMarkerEntry (
@@ -83,7 +118,7 @@ BringupMarkerEntry (
     DEBUG ((DEBUG_ERROR, "BringupMarker: irqs so far %lu depth %lu max %lu last %lu\n", Dbg[0], Dbg[1], Dbg[2], Dbg[3]));
   }
 
-  gBS->CreateEventEx (EVT_NOTIFY_SIGNAL, TPL_CALLBACK, OnMilestone, "EndOfDxe", &gEfiEndOfDxeEventGroupGuid, &Event);
+  gBS->CreateEventEx (EVT_NOTIFY_SIGNAL, TPL_CALLBACK, OnEndOfDxe, NULL, &gEfiEndOfDxeEventGroupGuid, &Event);
   EfiCreateEventReadyToBootEx (TPL_CALLBACK, OnMilestone, "ReadyToBoot", &Event);
   gBS->CreateEventEx (EVT_NOTIFY_SIGNAL, TPL_CALLBACK, OnMilestone, "ExitBootServices", &gEfiEventExitBootServicesGuid, &Event);
 

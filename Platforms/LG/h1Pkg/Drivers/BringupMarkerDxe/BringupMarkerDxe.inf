@@ -18,6 +18,7 @@
   UefiDriverEntryPoint
   UefiBootServicesTableLib
   UefiLib
+  UefiRuntimeServicesTableLib
   DebugLib
   ArmLib
   IoLib
