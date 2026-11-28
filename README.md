@@ -1,67 +1,116 @@
-# UEFI (Mu-Silicium) для LG G5 (h1, MSM8996)
+# Mithrandir — UEFI and Windows on ARM for the LG G5
 
-Порт UEFI на базе [Project Silicium / Mu-Silicium](https://github.com/Project-Silicium/Mu-Silicium)
-(коммит `6b3d90b7`, «Version 4.1») для LG G5 (H850 / H860 / …, Snapdragon 820).
-Оверлей: в дерево Mu-Silicium копируются пакеты отсюда, само дерево не форкается.
+**Mithrandir** is a [Project Silicium (Mu-Silicium)](https://github.com/Project-Silicium/Mu-Silicium)
+UEFI port for the **LG G5** (`h1`: H850, H860, …), built on Qualcomm's
+**MSM8996 / Snapdragon 820** — Qualcomm codename *Istari*, hence the name of the
+best known of the Istari.
 
-## Что внутри
+It is an overlay: the packages here are copied into a pinned Mu-Silicium tree
+(`6b3d90b7`, "Version 4.1"); Mu-Silicium itself is not forked.
 
-| Путь | Что это |
+## Status
+
+| | |
 |---|---|
-| `Silicon/Qualcomm/IstariPkg` | SoC-пакет MSM8996 («Istari» — кодовое имя Qualcomm): GIC-500, таймеры, PSCI, SEC-инициализация |
-| `Platforms/LG/h1Pkg` | платформа G5: DSC/FDF, карта памяти, конфигурация Qualcomm, список DXE |
-| `Acpi/` | ACPI для MSM8996: MADT (4 Kryo, GICv3), GTDT, FADT (HW-reduced, PSCI), минимальный DSDT |
-| `tools/extract-xbl.py` | вынимает драйверы Qualcomm из XBL телефона в `Binaries/h1` |
-| `tools/fvdump.py` | просмотр/распаковка UEFI-томов (LZMA, вложенные FV) |
-| `tools/gen-acpi.py` | генератор MADT/GTDT/FADT |
-| `Resources/` | `h1.toml` (адреса boot.img, FD) и заглушка DTB для aboot |
-| `patches/` | две правки из порта G0245D (image_size в BootShim, символы трассировки в Mu_Basecore) |
+| Boot from LG aboot (LK) as an Android boot image | ✅ |
+| SEC / DXE / BDS, Qualcomm DXEs from the phone's own XBL (UFS, clock, PMIC, buttons, …) | ✅ |
+| UFS: all LUNs and GPTs readable | ✅ |
+| Display: GOP 1440×2560 XRGB8888 on the command-mode LG4946 panel, in UEFI **and after ExitBootServices** | ✅ |
+| ACPI for MSM8996 (MADT, GTDT, FADT, minimal DSDT) | ✅ |
+| **Windows PE ARM64 (ADK 22621) boots to its console** | ✅ |
+| Secondary CPUs in Windows (PSCI `CPU_ON` resets the board; WinPE runs with `onecpu`) | ❌ |
+| USB host / OTG: clocks, QUSB2 PHY PLL lock, DWC3 2.70a in host mode, xHCI in UEFI | ✅ |
+| USB OTG VBUS (5 V) | ❌ open, see below |
+| Touch, GPU, Wi-Fi, audio, modem | ❌ |
 
-## Откуда драйверы
+Nothing in this repository is redistributable vendor code: the Qualcomm DXEs
+are extracted from **your own** phone's XBL by `tools/extract-xbl.py`, and WinPE
+comes from the Windows ADK.
 
-В XBL MSM8996 лежит собственный AArch64-UEFI Qualcomm с полным набором DXE: `UFSDxe`, `ClockDxe`,
-`PmicDxe`, `SPMI`, `ButtonsDxe`, `UsbfnDwc3Dxe`, `TzDxe`, `RngDxe` и т.д., плюс `uefiplat.cfg`
-(в нём `OsTypeString = "WP"` — это та же Windows-ветка BSP, что у Windows-телефонов на 8996).
-Драйверы проприетарные, поэтому в репозиторий не кладутся: `extract-xbl.py` собирает
-`Binaries/h1` из дампа XBL вашего же телефона.
+![Split-panel debugging](docs/img/split-panel-debug.jpg)
 
-## Сборка
+*The photo that cracked the display: the left half (CTL0) froze when the
+kicker core started, the right half (CTL1) kept going — a CTL_START issued while
+PING_PONG_DONE was still pending wedges that CTL.*
+
+## Layout
+
+| Path | What |
+|---|---|
+| `Silicon/Qualcomm/IstariPkg` | MSM8996 SoC package: SEC, display, USB host, ramoops log, SPMI |
+| `Platforms/LG/h1Pkg` | LG G5 platform: DSC/FDF, memory map, Qualcomm config map, DXE lists, bring-up drivers |
+| `Acpi/` | MSM8996 ACPI tables (`tools/gen-acpi.py`) and DSDT |
+| `Resources/` | build config (`h1.toml`) and the stub DTB aboot needs |
+| `patches/` | small changes to Mu-Silicium (BootShim, page size, Mu_Basecore symbols) |
+| `tools/` | XBL/FV extraction, combo boot image, WinPE BCD generator, ACPI generator |
+| `scripts/` | overlay install, build, one-shot bring-up iteration |
+
+## How it boots
+
+1. **MSM8996 LK ignores the header kernel address**: 64-bit kernels always land
+   at `0x80080000`, and the boot image page size must be 4096.
+2. `tools/make-combo.py` builds one boot image that carries **TWRP and UEFI**:
+   the TWRP `Image` with `code0` patched to branch to a shim; the shim jumps to
+   the UEFI FD (in place at `0x81A81000`) unless a flag in LG's ramoops carve-out
+   says the previous UEFI run died, in which case it boots TWRP.
+3. Every UEFI log line also goes into the Linux **ramoops console zone**
+   (`0xC0000000`, uncached), so after a crash or a watchdog bite TWRP shows it
+   in `/sys/fs/pstore/console-ramoops`. `scripts/iterate.sh` turns this into a
+   fully unattended build → flash → boot → read-log cycle.
+
+## Display (command-mode panel)
+
+aboot leaves VIG0/VIG1 (720×2560 each) scanning one RGB888 buffer at
+`0x83401000`, CTL0/CTL1 in command mode, no ping-pong tear check. SEC switches
+both pipes to XRGB8888. Command mode means nothing reaches the glass without a
+`CTL_START`, so a **spare CPU core** (MPIDR `0x101`, hidden from the MADT) runs a
+tiny loop (`IstariPkg/Drivers/H1DisplayRefreshDxe/AArch64/Kicker.S`) that, every
+20 ms, waits for PP0/PP1 DONE (MDP `INTR_STATUS 0x901014` bits 8/9, ~12 ms per
+frame), acknowledges them and kicks both CTLs. It keeps running after
+ExitBootServices, which is how Windows' BasicDisplay output is visible.
+
+## Windows PE
+
+* `tools/make-winpe-bcd.py` builds the WinPE media BCD on Linux (libhivex): the
+  ramdisk device element format was reconstructed from a real WinRE store.
+* Media on a FAT32 partition: `EFI/BOOT/BOOTAA64.EFI`, `EFI/Microsoft/Boot/{BCD,
+  bootmgfw.efi,Resources/bootres.dll}`, `boot/boot.sdi`, `sources/boot.wim`.
+* Needed fixes: HLOS DDR ends at `0x17E4BFFFF` (the top 27 MB is a secure
+  carve-out); BCD `onecpu`/`numproc 1`; ACTLR_EL1 / AMCNTENSET0 kernel patches.
+* Windows 11 24H2+ will never run: it needs ARMv8.1, Kryo is ARMv8.0.
+
+## USB host — where it stands
+
+`IstariPkg/Drivers/UsbHostDxe`: USB30 GDSC + clocks, QUSB2 init (PLL locks with
+the single-ended reference), DWC3 host mode USB 2.0 only (UTMI as PIPE clock),
+registered for the open `XhciDxe`. **VBUS is still off**: the PMIC on SID 2 is
+a **PMI8996** (REVID subtype `0x13`), and writing `OTG_EN` to SMBCHG
+`CMD_CHG (0x1242)` returns success but does not stick. Next suspects: that
+register is not writable from the apps EE, or the G5 drives OTG through
+`usb_otg_vreg` (GPIO-switched external boost).
+
+## Build
 
 ```bash
 python3 -m venv ../.venv && ../.venv/bin/pip install -r ../Mu-Silicium/pip-requirements.txt
-XBL=~/Загрузки/H850-backup/lun1/xbl.bin scripts/build.sh RELEASE
+XBL=/path/to/your/xbl.bin scripts/build.sh DEBUG
+python3 tools/make-combo.py <your TWRP boot.img> ../Mu-Silicium/Build/h1Pkg/DEBUG_CLANGPDB/FV/SILICIUM_UEFI.fd out/combo.img
 ```
 
-Результат: `out/Mu-h1-RELEASE.img` — Android boot image v0, который aboot грузит как «ядро»:
-`gzip(BootShim + SILICIUM_UEFI.fd) + h1.dtb`, BootShim переносит FD на `0x92000000`.
+## ⚠ Safety
 
-## Дисплей
+Only the `boot` partition is ever written. Do not touch `xbl`, `aboot`, `tz`,
+`rpm`, `hyp`, `pmic`, `devinfo`, `modemst*`, `fsg`, `persist` — and on an
+unofficially unlocked G5 above all not `raw_resources`. Keep a backup of `boot`.
 
-Панель LG4946 — split-DSI **command mode**. aboot оставляет конвейер MDP5 с буфером RGB888 в
-`cont_splash_mem` (0x83401000) и шлёт один кадр на каждый `CTL_START`. В SEC (`IstariPkg`
-PlatformSecLib) прошивка:
+## Credits
 
-1. находит SSPP, которые читают из `cont_splash_mem`, и переводит их в XRGB8888
-   (format `0x000236FF`, unpack `0x03020001`, stride × 4/3, адрес правой половины пересчитывается);
-2. сбрасывает CTL и запускает кадр;
-3. включает **autorefresh** пинг-понгов с tear check — панель обновляется сама, в том числе после
-   `ExitBootServices` (иначе у Windows был бы застывший экран).
+* [Project Silicium / Mu-Silicium](https://github.com/Project-Silicium/Mu-Silicium) and Microsoft Project Mu
+* [midopix/uefi-g0245d](https://github.com/midopix/uefi-g0245d): the first MSM8996 Mu-Silicium overlay; the SPMI library and two Mu patches come from it
+* Linux mainline (msm8996 clocks, QUSB2, DWC3, MDP5) for register knowledge
+* [kupiakos/pybcd](https://github.com/kupiakos/pybcd) and [J0SH1X/bcdtools](https://github.com/J0SH1X/bcdtools) for the BCD format
+* ReactOS `boot/environ` for the BCD device descriptor layout
 
-DSI, PLL и саму панель код не трогает. Отключается PCD `PcdMdpConvertTo32bpp` / `PcdMdpAutoRefresh`.
+## License
 
-## Карта памяти
-
-Из `uefiplat.cfg` (SoC) и резервов LG из стокового DTS (modem, peripheral, splash, splash_hdmi,
-ramoops, crash_fb). ОЗУ описано статически как 4 ГБ (`0x80000000–0x17FFFFFFF`) — RAM-разделы из
-SMEM не запрашиваются.
-
-## Что не проверено
-
-Ничего из этого ещё не запускалось на телефоне. Не проверены: принимает ли aboot с эксплойтом
-неподписанный образ, работает ли autorefresh на LG4946, проходят ли SmemDxe/ClockDxe/UFSDxe
-(у G0245D SmemDxe зависал), верна ли статическая карта для верхних 2 ГБ.
-
-## ⚠ Прошивка
-
-Критичные разделы не трогать (см. README Alpine-порта). Если LG fastboot поддерживает
-`fastboot boot` — пробовать только так, образ грузится в ОЗУ.
+BSD-2-Clause-Patent, see [LICENSE](LICENSE).
