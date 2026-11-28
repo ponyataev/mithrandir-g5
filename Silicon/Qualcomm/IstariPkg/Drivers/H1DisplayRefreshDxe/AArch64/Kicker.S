@@ -25,7 +25,7 @@ ASM_PFX (H1KickerStart):
   isb
   mrs   x3, cntpct_el0
   sub   x4, x3, x2
-  ldr   x5, 10f                 // 20 ms of the 19.2 MHz counter
+  ldr   x5, 10f                 // kick period (19.2 MHz counter)
   cmp   x4, x5
   b.lo  1b
   mov   x2, x3
@@ -49,7 +49,7 @@ ASM_PFX (H1KickerStart):
   b.ge  7b
 6:
   add   x9, x9, #1
-  cmp   x9, #25
+  cmp   x9, #10
   b.lo  4f
   mov   x9, #0
   // toggle red / green (BGRX: red = 0x00FF0000, green = 0x0000FF00)
@@ -85,7 +85,7 @@ ASM_PFX (H1KickerStart):
 
 .p2align 3
 9:  .quad 0x00902000
-10: .quad 384000
+10: .quad 960000                 // 50 ms: a full command-mode frame takes > 20 ms
 11: .quad (0x83401000 + (2560 - 256) * 5760 + (1440 - 256) * 4)   // bottom-right 256x256
 12: .quad 5760
 13: .quad 0xC00FF300

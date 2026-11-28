@@ -26,7 +26,7 @@
 // time of the last kick is shared by every module through uncached RAM in
 // LG's ramoops carve-out (next to the UEFI-run flag).
 #define MDP_KICK_LAST_ADDR    0xC00FF200UL
-#define MDP_KICK_MIN_TICKS    (20 * 19200)   // 20 ms of the 19.2 MHz counter
+#define MDP_KICK_MIN_TICKS    (50 * 19200)   // 50 ms: one 1440x2560 command-mode frame takes > 20 ms
 #define MDP_AUTOREFRESH_FLAG  0xC00FF208UL   // != 0: hardware auto-refresh is on, never kick
 
 STATIC inline
