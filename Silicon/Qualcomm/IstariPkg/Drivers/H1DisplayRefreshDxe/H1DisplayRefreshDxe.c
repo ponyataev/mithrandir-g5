@@ -33,7 +33,6 @@ OnExitBootServices (
   )
 {
   gBS->SetTimer (mRefreshEvent, TimerCancel, 0);
-  MdpKickCommandModeFrame ();   // last frame for the OS loader's handover
 }
 
 EFI_STATUS
@@ -51,7 +50,10 @@ H1DisplayRefreshEntry (
     return Status;
   }
 
-  gBS->SetTimer (mRefreshEvent, TimerPeriodic, EFI_TIMER_PERIOD_MILLISECONDS (33));
+  // Bring-up: hardware auto-refresh instead of the 33 ms software kick, to
+  // prove it before relying on it after ExitBootServices.
+  MdpEnableAutoRefresh (2560, 60);
+  DEBUG ((DEBUG_ERROR, "H1DisplayRefresh: hardware auto-refresh enabled (PP0/PP1, internal vsync)\n"));
   gBS->CreateEventEx (EVT_NOTIFY_SIGNAL, TPL_NOTIFY, OnExitBootServices, NULL, &gEfiEventExitBootServicesGuid, &ExitEvent);
   DEBUG ((DEBUG_ERROR, "H1DisplayRefresh: command-mode panel refresh every 33 ms\n"));
   return EFI_SUCCESS;

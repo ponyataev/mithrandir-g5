@@ -343,6 +343,7 @@ PlatformInitialize (
     ((volatile UINT64 *)(UINTN)(UEFI_RUN_FLAG_ADDR + 0x100))[I] = 0;   // GIC debug counters
   }
   *(volatile UINT64 *)(UINTN)(UEFI_RUN_FLAG_ADDR + 0x200) = 0;          // MdpKick last-kick time
+  *(volatile UINT64 *)(UINTN)(UEFI_RUN_FLAG_ADDR + 0x208) = 0;          // MDP auto-refresh not active
 
   // New log for this boot (survives a warm reset)
   RamoopsReset ();

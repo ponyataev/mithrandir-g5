@@ -27,6 +27,7 @@
 // LG's ramoops carve-out (next to the UEFI-run flag).
 #define MDP_KICK_LAST_ADDR    0xC00FF200UL
 #define MDP_KICK_MIN_TICKS    (20 * 19200)   // 20 ms of the 19.2 MHz counter
+#define MDP_AUTOREFRESH_FLAG  0xC00FF208UL   // != 0: hardware auto-refresh is on, never kick
 
 STATIC inline
 UINT64
@@ -50,6 +51,10 @@ MdpKickCommandModeFrame (
   UINT64           Now;
   UINTN            Ctl;
   UINTN            Base;
+
+  if (*(volatile UINT64 *)MDP_AUTOREFRESH_FLAG != 0) {
+    return;   // the ping-pongs refresh the panel on their own
+  }
 
   Now = MdpKickNow ();
   if ((*Last != 0) && (Now >= *Last)) {
@@ -84,6 +89,55 @@ MdpKickIfIdle (
 
   MdpKickCommandModeFrame ();
   return TRUE;
+}
+
+//
+// Hardware auto-refresh for the command-mode panel, so the picture keeps
+// updating after ExitBootServices (Windows BasicDisplay writes the GOP buffer
+// and never kicks the MDP). aboot left the ping-pongs unconfigured (no tear
+// check), so the tear check runs from the internal vsync counter instead of
+// the panel's TE pin. Offsets: stock DT qcom,mdss-pingpong-off (MDSS-relative);
+// fields after the downstream mdss_mdp_intf_cmd.c tear-check setup.
+//
+#define MDP_PP_BASE(n)              (0x00900000UL + ((n) == 0 ? 0x71000 : 0x71800))
+#define PP_TEAR_CHECK_EN            0x00
+#define PP_SYNC_CONFIG_VSYNC        0x04
+#define PP_SYNC_CONFIG_HEIGHT       0x08
+#define PP_SYNC_WRCOUNT             0x0C
+#define PP_VSYNC_INIT_VAL           0x10
+#define PP_SYNC_THRESH              0x18
+#define PP_START_POS                0x1C
+#define PP_RD_PTR_IRQ               0x20
+#define PP_AUTOREFRESH_CONFIG       0x30
+
+STATIC inline
+VOID
+MdpEnableAutoRefresh (
+  IN UINT32  Lines,
+  IN UINT32  Fps
+  )
+{
+  UINT32  VclksPerLine = 19200000 / (Fps * Lines);
+  UINTN   Pp;
+  UINTN   Base;
+
+  for (Pp = 0; Pp < 2; Pp++) {   // PP0 / PP1: LM0 / LM1, one per half of the split panel
+    Base = MDP_PP_BASE (Pp);
+    MmioWrite32 (Base + PP_TEAR_CHECK_EN, 0);
+    MmioWrite32 (Base + PP_SYNC_CONFIG_VSYNC, BIT19 | VclksPerLine);   // internal counter, no TE pin
+    MmioWrite32 (Base + PP_SYNC_CONFIG_HEIGHT, 0xFFF0);
+    MmioWrite32 (Base + PP_VSYNC_INIT_VAL, Lines);
+    MmioWrite32 (Base + PP_RD_PTR_IRQ, Lines + 1);
+    MmioWrite32 (Base + PP_START_POS, Lines);
+    MmioWrite32 (Base + PP_SYNC_THRESH, (4 << 16) | 4);
+    MmioWrite32 (Base + PP_SYNC_WRCOUNT, 0);
+    MmioWrite32 (Base + PP_TEAR_CHECK_EN, 1);
+    MmioWrite32 (Base + PP_AUTOREFRESH_CONFIG, BIT31 | 1);   // re-trigger every frame
+  }
+
+  // One START arms the auto-refresh state machine on both CTLs.
+  MdpKickCommandModeFrame ();
+  *(volatile UINT64 *)MDP_AUTOREFRESH_FLAG = 1;
 }
 
 #endif /* _MDP_KICK_H_ */
