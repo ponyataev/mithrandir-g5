@@ -8,10 +8,14 @@
 requires_kernel_header = true
 # LG aboot: stock Image header value (Silicium default would be FD_BASE)
 text_offset            = 0x80000
+# 2^12: the payload starts one page after the shim, i.e. the FD runs in place
+# at 0x80009000 where aboot put it, nothing is copied (aboot itself lives at
+# 0x91D00000.., its heap/stack reach the old FD window at 0x92000000).
+payload_align          = 12
 
 # Must match "UEFI FD" in h1Pkg/Library/MemoryMapLib
 [uefi_fd]
-base = 0x92000000
+base = 0x80009000
 size = 0x400000
 
 [boot_image_kernel]

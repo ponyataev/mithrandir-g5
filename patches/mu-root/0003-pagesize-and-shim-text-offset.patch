@@ -1,5 +1,5 @@
 diff --git a/BootShim/Makefile b/BootShim/Makefile
-index 1aa5912..44c2fd3 100644
+index 1aa5912..4aee31c 100644
 --- a/BootShim/Makefile
 +++ b/BootShim/Makefile
 @@ -10,6 +10,6 @@ BootShim.bin: BootShim.elf
@@ -7,22 +7,23 @@ index 1aa5912..44c2fd3 100644
  
  BootShim.elf: BootShim.S
 -	$(CC) ${CFLAGS} -c $< -o $@ -DREQUIRES_KERNEL_HEADER=$(REQUIRES_KERNEL_HEADER) -DFD_BASE=$(FD_BASE) -DFD_SIZE=$(FD_SIZE)
-+	$(CC) ${CFLAGS} -c $< -o $@ -DREQUIRES_KERNEL_HEADER=$(REQUIRES_KERNEL_HEADER) -DFD_BASE=$(FD_BASE) -DFD_SIZE=$(FD_SIZE) -DTEXT_OFFSET=$(TEXT_OFFSET)
++	$(CC) ${CFLAGS} -c $< -o $@ -DREQUIRES_KERNEL_HEADER=$(REQUIRES_KERNEL_HEADER) -DFD_BASE=$(FD_BASE) -DFD_SIZE=$(FD_SIZE) -DTEXT_OFFSET=$(TEXT_OFFSET) -DPAYLOAD_ALIGN=$(PAYLOAD_ALIGN)
  
  BootShim.S:
 diff --git a/build_uefi.py b/build_uefi.py
-index 0d08e3f..88b44b0 100755
+index 0d08e3f..3753997 100755
 --- a/build_uefi.py
 +++ b/build_uefi.py
-@@ -192,6 +192,7 @@ def compile_boot_shim (boot_shim_config: dict, fd_config: dict) -> bool:
+@@ -192,6 +192,8 @@ def compile_boot_shim (boot_shim_config: dict, fd_config: dict) -> bool:
      cmd = [
          "make",
          f"REQUIRES_KERNEL_HEADER={int (requires_kernel_header)}",
 +        f"TEXT_OFFSET={hex (boot_shim_config.get ('text_offset', fd_config.get ('base')))}",
++        f"PAYLOAD_ALIGN={boot_shim_config.get ('payload_align', 4)}",
          f"FD_BASE={fd_base}",
          f"FD_SIZE={fd_size}"
      ]
-@@ -342,6 +343,7 @@ def create_android_boot_img (ctx: BuildContext, image_kernel_config: dict, image
+@@ -342,6 +344,7 @@ def create_android_boot_img (ctx: BuildContext, image_kernel_config: dict, image
          "kernel_offset":  "--kernel_offset",
          "os_patch_level": "--os_patch_level",
          "os_version":     "--os_version",
@@ -30,8 +31,8 @@ index 0d08e3f..88b44b0 100755
          "ramdisk_offset": "--ramdisk_offset",
          "second_offset":  "--second_offset",
          "tags_offset":    "--tags_offset"
---- a/BootShim/BootShim.S	2026-11-28 16:08:06.336384897 +0200
-+++ b/BootShim/BootShim.S	2026-11-28 16:08:06.339887538 +0200
+--- a/BootShim/BootShim.S	2026-11-28 16:27:14.981909628 +0200
++++ b/BootShim/BootShim.S	2026-11-28 16:27:14.960861508 +0200
 @@ -4,7 +4,7 @@
  
  #if REQUIRES_KERNEL_HEADER == 1
@@ -41,3 +42,17 @@ index 0d08e3f..88b44b0 100755
  
  _StackSize:
    /* Image Size is the whole image, shim included. A difference of two labels is
+@@ -40,6 +40,12 @@
+   b     _Dead
+ 
+ .text
+-.align 4
++/* Keep the literal pool (FD_BASE, FD_SIZE) inside the shim, before _Payload */
++.ltorg
++
++#ifndef PAYLOAD_ALIGN
++#define PAYLOAD_ALIGN 4
++#endif
++.align PAYLOAD_ALIGN
+ 
+ _Payload:
