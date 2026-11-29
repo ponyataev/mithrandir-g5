@@ -34,5 +34,38 @@ DefinitionBlock ("DSDT_Minimal.aml", "DSDT", 2, "QCOM  ", "MSM8996 ", 3)
             Name (_UID, 2)
             Method (_STA, 0, NotSerialized) { Return (0x0F) }
         }
+
+        //
+        // Primary USB (DWC3 2.70a) left in xHCI host mode, USB 2.0 only, by
+        // IstariPkg UsbHostDxe: Windows binds its inbox usbxhci driver.
+        // SPI 131 -> GSIV 163 (same as the Elite x3 / Qualcomm M8996 DSDT).
+        //
+        Device (USB0)
+        {
+            Name (_HID, "PNP0D10")
+            Name (_UID, 0)
+            Name (_CCA, Zero)
+            Name (_CRS, ResourceTemplate ()
+            {
+                Memory32Fixed (ReadWrite, 0x06A00000, 0x00100000)
+                Interrupt (ResourceConsumer, Level, ActiveHigh, Exclusive) { 163 }
+            })
+            Method (_STA, 0, NotSerialized) { Return (0x0F) }
+
+            Device (RHUB)
+            {
+                Name (_ADR, Zero)
+                Device (HS01)
+                {
+                    Name (_ADR, One)
+                    Name (_UPC, Package (0x04) { One, 0x09, Zero, Zero })   // connectable, Type-C
+                }
+                Device (SS01)
+                {
+                    Name (_ADR, 0x02)
+                    Name (_UPC, Package (0x04) { Zero, 0xFF, Zero, Zero })  // no SuperSpeed PHY yet
+                }
+            }
+        }
     }
 }
