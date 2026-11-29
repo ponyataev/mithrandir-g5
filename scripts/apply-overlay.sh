@@ -26,6 +26,12 @@ for p in "$REPO"/patches/mu-basecore/*.patch; do
   git -C "$MU/Mu_Basecore" apply --check "$p" 2>/dev/null && git -C "$MU/Mu_Basecore" apply "$p" && echo "applied $(basename "$p")" || true
 done
 
+# Optional: DSDT for the Snapdragon 820 BSP drivers, built locally by
+# tools/make-bsp-dsdt.py from the user's own Elite x3 image (never committed).
+if [[ -n "${BSP_DSDT:-}" ]]; then
+  cp -v "$BSP_DSDT" "$MU/Silicium-ACPI/Silicon/Qualcomm/Istari/DSDT_Minimal.aml"
+fi
+
 if [[ -n "$XBL" ]]; then
   python3 -I "$REPO/tools/extract-xbl.py" "$XBL" "$MU/Binaries/h1"
 fi
