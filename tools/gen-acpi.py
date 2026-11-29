@@ -4,7 +4,7 @@
     gen-acpi.py <out-dir>
 
 All values come from the stock MSM8996 (LG H850/H860) device tree:
-  GIC-500   GICD 0x09BC0000, GICR 0x09C00000 (0x20000 per CPU)
+  GIC-500   GICD 0x09BC0000, GICR 0x09C00000 (0x40000 per CPU: VLPI frames, GICR_TYPER.VLPIS)
   CPUs      MPIDR 0x000, 0x001 (Kryo silver), 0x100, 0x101 (Kryo gold)
   PSCI 1.0  via SMC
   timer     PPI 13/14/11/10 -> GSIV 29 (S EL1), 30 (NS EL1), 27 (virt), 26 (NS EL2)
@@ -46,7 +46,7 @@ def madt():
                             0,                    # GICC base (GICv3 sysregs)
                             0, 0,                 # GICV, GICH
                             25,                   # VGIC maintenance GSIV
-                            0x09C00000 + uid * 0x20000,  # GICR frame
+                            0x09C00000 + uid * 0x40000,  # GICR frame
                             mpidr, eff, 0, 0)
     body += struct.pack('<BBHIQIB3s', 0x0C, 24, 0, 0, 0x09BC0000, 0, 3, b'\0' * 3)  # GICD v3
     return table(b'APIC', 5, body)

@@ -1,0 +1,30 @@
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = CpuOnTestDxe
+  FILE_GUID                      = 5A0C7E2B-61D4-4F8A-9B3E-0D7C1E4A2F68
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = CpuOnTestEntry
+
+[Sources]
+  CpuOnTestDxe.c
+
+[Sources.AARCH64]
+  AArch64/ApStub.S
+
+[Packages]
+  MdePkg/MdePkg.dec
+  ArmPkg/ArmPkg.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  DebugLib
+  IoLib
+  ArmSmcLib
+  BaseMemoryLib
+  CacheMaintenanceLib
+  MemoryAllocationLib
+
+[Depex]
+  gEfiTimerArchProtocolGuid
