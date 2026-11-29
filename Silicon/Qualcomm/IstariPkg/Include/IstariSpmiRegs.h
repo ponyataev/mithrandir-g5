@@ -21,6 +21,8 @@
 #define SPMI_STATUS_FAILURE               (1 << 1)
 #define SPMI_STATUS_DENIED                (1 << 2)
 #define SPMI_STATUS_DROPPED               (1 << 3)
+#define SPMI_OP_EXT_WRITEL                0
+#define SPMI_OP_EXT_READL                 1
 #define SPMI_OP_EXT_WRITE                 2
 #define SPMI_OP_EXT_READ                  13
 #define SPMI_OP_WRITE                     14

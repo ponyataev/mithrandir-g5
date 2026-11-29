@@ -104,30 +104,106 @@ SetRcg (
 }
 
 STATIC
+UINT8
+PmiRd (
+  IN UINT16  Addr
+  )
+{
+  UINT8  Val = 0xEE;
+
+  if (EFI_ERROR (Msm8996SpmiRead (PMI8994_SID, Addr, &Val, 1))) {
+    return 0xEE;
+  }
+
+  return Val;
+}
+
+STATIC
+EFI_STATUS
+PmiSecWrite (
+  IN UINT16  Addr,
+  IN UINT8   Val
+  )
+{
+  UINT8       Key = 0xA5;
+  EFI_STATUS  Status;
+
+  Status = Msm8996SpmiWrite (PMI8994_SID, (UINT16)((Addr & 0xFF00) | 0xD0), &Key, 1);
+  Status |= Msm8996SpmiWrite (PMI8994_SID, Addr, &Val, 1);
+  return Status;
+}
+
+//
+// APPS-side view of a PMIC peripheral: arbiter channel and its owner EE.
+//
+STATIC
+VOID
+DumpPeriph (
+  IN UINT8  Sid,
+  IN UINT8  Periph
+  )
+{
+  UINT16  Ppid = (UINT16)((Sid << 8) | Periph);
+  UINTN   Chan;
+  UINT32  Own = 0xFFFFFFFF;
+  UINT8   Regs[4] = { 0xEE, 0xEE, 0xEE, 0xEE };
+
+  for (Chan = 0; Chan < 512; Chan++) {
+    if (((MmioRead32 (0x0400F000 + 0x800 + 4 * Chan) >> 8) & 0xFFF) == Ppid) {
+      Own = MmioRead32 (0x0400A000 + 0x700 + 4 * Chan);
+      break;
+    }
+  }
+
+  Msm8996SpmiRead (Sid, (UINT16)((Periph << 8) | 0x04), &Regs[0], 2);
+  Msm8996SpmiRead (Sid, (UINT16)((Periph << 8) | 0x08), &Regs[2], 2);
+  DEBUG ((
+    DEBUG_ERROR,
+    "UsbHost: periph %x:%02x chan %u owner 0x%x type %02x/%02x sts %02x %02x\n",
+    Sid, Periph, Chan, Own, Regs[0], Regs[1], Regs[2], Regs[3]
+    ));
+}
+
+STATIC
 VOID
 DumpSmbchg (
   IN CONST CHAR8  *When
   )
 {
   STATIC CONST UINT16  Regs[] = {
-    0x0104, 0x0105,                     // REVID type/subtype
-    0x1008, 0x1010,                     // chgr  : status, RT_STS
-    0x1108, 0x1109, 0x110B, 0x1110,     // otg   : status regs, RT_STS
-    0x1208, 0x1210, 0x1242,             // bat-if: status, RT_STS, CMD_CHG
-    0x1307, 0x1308, 0x1309, 0x1310,     // usb-chgpth: input status, RT_STS
-    0x1608, 0x1610                      // misc
+    0x1008, 0x1009, 0x100A, 0x100B, 0x100C, 0x100D, 0x100E, 0x1010,   // chgr
+    0x1108, 0x1109, 0x110A, 0x110B, 0x1110, 0x11F1,                   // otg
+    0x1208, 0x1209, 0x1210, 0x1242,                                   // bat-if
+    0x1306, 0x1307, 0x1308, 0x1309, 0x130A, 0x130B, 0x1310, 0x1340, 0x1341, 0x13F1, 0x13F2, 0x13F3,
+    0x1608, 0x1609, 0x1610
   };
   UINTN  Index;
-  UINT8  Val;
 
   DEBUG ((DEBUG_ERROR, "UsbHost: PMI8994 %a:", When));
   for (Index = 0; Index < ARRAY_SIZE (Regs); Index++) {
-    Val = 0xEE;
-    Msm8996SpmiRead (PMI8994_SID, Regs[Index], &Val, 1);
-    DEBUG ((DEBUG_ERROR, " %04x=%02x", Regs[Index], Val));
+    DEBUG ((DEBUG_ERROR, " %04x=%02x", Regs[Index], PmiRd (Regs[Index])));
   }
 
   DEBUG ((DEBUG_ERROR, "\n"));
+}
+
+STATIC
+VOID
+WatchOtg (
+  IN CONST CHAR8  *What
+  )
+{
+  UINTN  Ms;
+
+  for (Ms = 0; Ms <= 100; Ms += 20) {
+    DEBUG ((
+      DEBUG_ERROR,
+      "UsbHost: VBUS %a t=%u: CMD_CHG=%02x OTG_CFG=%02x otg_rt=%02x usb_rt=%02x usb_sts=%02x %02x\n",
+      What, Ms, PmiRd (SMBCHG_BAT_IF_CMD_CHG), PmiRd (SMBCHG_OTG_CFG),
+      PmiRd (0x1110), PmiRd (0x1310), PmiRd (0x1307), PmiRd (0x1309)
+      ));
+    gBS->Stall (20 * 1000);
+  }
 }
 
 STATIC
@@ -138,22 +214,37 @@ EnableVbus (
 {
   UINT8       Val;
   EFI_STATUS  Status;
-  UINTN       Ms;
+  UINT8       Rev[4];
+
+  Msm8996SpmiRead (PMI8994_SID, 0x0100, Rev, 4);
+  DEBUG ((DEBUG_ERROR, "UsbHost: PMI REVID %02x %02x %02x %02x\n", Rev[0], Rev[1], Rev[2], Rev[3]));
+  DumpPeriph (PMI8994_SID, 0x01);
+  DumpPeriph (PMI8994_SID, 0x10);
+  DumpPeriph (PMI8994_SID, 0x11);
+  DumpPeriph (PMI8994_SID, 0x12);
+  DumpPeriph (PMI8994_SID, 0x13);
+  DumpPeriph (PMI8994_SID, 0x16);
+  DumpPeriph (PMI8994_SID, 0xC4);             // PMI GPIO5 (usb_otg_vreg switch)
+  DumpPeriph (PMI8994_SID + 1, 0xA0);         // 5V boost (BSTB, RPM resource)
 
   DumpSmbchg ("before");
 
-  Val    = 0xA5;
-  Status = Msm8996SpmiWrite (PMI8994_SID, SMBCHG_OTG_SEC_ACCESS, &Val, 1);
-  // OTG enable controlled by the command register (RID enabled)
-  Status |= Msm8996SpmiUpdateBits (PMI8994_SID, SMBCHG_OTG_CFG, 0x0C, 0x08);
+  // 1) Command control with RID detection off: the G5's Type-C port has no
+  //    ID pin, an RID-gated OTG_EN would be cleared by hardware.
+  Status = PmiSecWrite (SMBCHG_OTG_CFG, (UINT8)(PmiRd (SMBCHG_OTG_CFG) & ~0x0C));
+  DEBUG ((DEBUG_ERROR, "UsbHost: OTG_CFG cmd/RID-off write %r -> %02x\n", Status, PmiRd (SMBCHG_OTG_CFG)));
 
-  // Plain write (no read-modify-write) of OTG_EN, then watch whether it sticks
-  Val     = BIT0;
-  Status |= Msm8996SpmiWrite (PMI8994_SID, SMBCHG_BAT_IF_CMD_CHG, &Val, 1);
-  for (Ms = 0; Ms <= 50; Ms += 10) {
-    Msm8996SpmiRead (PMI8994_SID, SMBCHG_BAT_IF_CMD_CHG, &Val, 1);
-    DEBUG ((DEBUG_ERROR, "UsbHost: VBUS: t=%u ms CMD_CHG=0x%02x (write status %r)\n", Ms, Val, Status));
-    gBS->Stall (10 * 1000);
+  Val    = BIT0;
+  Status = Msm8996SpmiWrite (PMI8994_SID, SMBCHG_BAT_IF_CMD_CHG, &Val, 1);
+  DEBUG ((DEBUG_ERROR, "UsbHost: OTG_EN write %r\n", Status));
+  WatchOtg ("cmd");
+
+  if ((PmiRd (SMBCHG_BAT_IF_CMD_CHG) & BIT0) == 0) {
+    // 2) Command control, RID enabled (hardware default family)
+    PmiSecWrite (SMBCHG_OTG_CFG, (UINT8)((PmiRd (SMBCHG_OTG_CFG) & ~0x0C) | 0x08));
+    Val = BIT0;
+    Msm8996SpmiWrite (PMI8994_SID, SMBCHG_BAT_IF_CMD_CHG, &Val, 1);
+    WatchOtg ("cmd+rid");
   }
 
   DumpSmbchg ("after");

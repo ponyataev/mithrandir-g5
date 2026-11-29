@@ -161,7 +161,7 @@ Msm8996SpmiRead (
              MSM8996_SPMI_OBSRVR_BASE,
              MSM8996_SPMI_CHNLS_BASE,
              Chan,
-             SPMI_OP_READ,
+             SPMI_OP_EXT_READL,
              Addr,
              Bc,
              TRUE
@@ -226,7 +226,7 @@ Msm8996SpmiWrite (
            MSM8996_SPMI_OBSRVR_BASE,
            MSM8996_SPMI_CHNLS_BASE,
            Chan,
-           SPMI_OP_WRITE,
+           SPMI_OP_EXT_WRITEL,
            Addr,
            Bc,
            FALSE
