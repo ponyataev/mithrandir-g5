@@ -20,7 +20,7 @@ It is an overlay: the packages here are copied into a pinned Mu-Silicium tree
 | **Windows PE ARM64 (ADK 22621) boots to its console** | ✅ |
 | Secondary CPUs in Windows (PSCI `CPU_ON` resets the board; WinPE runs with `onecpu`) | ❌ |
 | USB host / OTG: clocks, QUSB2 PHY PLL lock, DWC3 2.70a in host mode, xHCI in UEFI | ✅ |
-| USB OTG VBUS (5 V) | ❌ open, see below |
+| USB OTG VBUS (5 V) — mouse and keyboard work in WinPE | ✅ |
 | Touch, GPU, Wi-Fi, audio, modem | ❌ |
 
 Nothing in this repository is redistributable vendor code: the Qualcomm DXEs
@@ -83,11 +83,14 @@ ExitBootServices, which is how Windows' BasicDisplay output is visible.
 
 `IstariPkg/Drivers/UsbHostDxe`: USB30 GDSC + clocks, QUSB2 init (PLL locks with
 the single-ended reference), DWC3 host mode USB 2.0 only (UTMI as PIPE clock),
-registered for the open `XhciDxe`. **VBUS is still off**: the PMIC on SID 2 is
-a **PMI8996** (REVID subtype `0x13`), and writing `OTG_EN` to SMBCHG
-`CMD_CHG (0x1242)` returns success but does not stick. Next suspects: that
-register is not writable from the apps EE, or the G5 drives OTG through
-`usb_otg_vreg` (GPIO-switched external boost).
+registered for the open `XhciDxe`. VBUS comes from the PMI8996 charger's own
+OTG boost: `OTG_CFG (0x11F1)` = command control with RID detection off (the
+USB-C port has no ID pin), then `OTG_EN` in `CMD_CHG (0x1242)`. A USB mouse
+and keyboard work in WinPE through a plain OTG adapter, no powered hub.
+
+The trap: SPMI Register Read/Write (opcodes 15/14) only address registers
+0x00-0x1F; on PMIC addresses the arbiter acks them and drops the write.
+`Msm8996SpmiLib` uses Extended Register Read/Write Long (1/0), like Linux.
 
 ## Build
 
