@@ -241,6 +241,22 @@ OnExitBootServices (
     gBS->SetTimer (mAutoRebootTimer, TimerCancel, 0);
   }
 
+#ifdef H1_OS_WATCHDOG
+  // Diagnostic: let the APSS watchdog bite ~30 s into the OS (warm reset, DRAM
+  // kept), so a hung OS comes back to TWRP with this log. Bark is set beyond
+  // the bite: the OS never sees the bark interrupt.
+  MmioWrite32 (0x09830010, 0xFFFFF);      // bark
+  MmioWrite32 (0x09830014, 0xF0000);      // bite: 0xF0000 / 32768 Hz = 30 s
+  MmioWrite32 (0x09830004, 1);            // reset count
+  MmioWrite32 (0x09830008, 1);            // enable
+  MmioWrite32 (0x066BF65C, 0x77665501);   // restart reason: normal reboot
+  // The kicker core pets it for 60 s more and switches it off once the OS
+  // starts xHCI (booted past the spinner): a hang bites ~90 s into the OS.
+  *(volatile UINT64 *)(UINTN)0xC00FF358 = 0;
+  *(volatile UINT64 *)(UINTN)0xC00FF350 = *(volatile UINT64 *)(UINTN)0xC00FF300 + 3000;
+  DEBUG ((DEBUG_ERROR, "BringupMarker: diagnostic OS watchdog: bites ~90 s into the OS unless xHCI starts\n"));
+#endif
+
   DEBUG ((DEBUG_ERROR, "BringupMarker: ExitBootServices: handing over to the OS, kicker kicks %lu\n", *(volatile UINT64 *)(UINTN)0xC00FF300));
   {
     // Placeholder the kicker core keeps overwriting with its kick count
@@ -251,6 +267,9 @@ OnExitBootServices (
     RamoopsWriteString ("BringupMarker: kicker kicks at OS reset (hex, 20 ms each): ");
     *(volatile UINT64 *)(UINTN)0xC00FF310 = RAMOOPS_CONSOLE_BASE + RAMOOPS_HDR + Hdr->Start;
     RamoopsWriteString ("0000000000000000\n");
+    RamoopsWriteString ("BringupMarker: AP probe at OS reset, GICR ISENABLER0 0x1:0x100 then GICR_WAKER 0x1:0x100, xHCI-run kick: ");
+    *(volatile UINT64 *)(UINTN)0xC00FF318 = RAMOOPS_CONSOLE_BASE + RAMOOPS_HDR + Hdr->Start;
+    RamoopsWriteString ("0000000000000000 0000000000000000 0000000000000000\n");
   }
 }
 

@@ -38,3 +38,5 @@
 [BuildOptions]
   # Diagnostic switch: uncomment to stop at ReadyToBoot (no OS) and reboot to TWRP
   #*_*_*_CC_FLAGS = -DH1_STOP_BEFORE_OS
+  # Diagnostic switch: watchdog bites 30 s into the OS (hang -> TWRP with log)
+  #*_*_*_CC_FLAGS = -DH1_OS_WATCHDOG

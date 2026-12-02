@@ -20,7 +20,10 @@
   #
   HAS_ACTLR_EL1_UNIMPLEMENTED_ERRATA         = 1
   HAS_AMCNTENSET0_EL0_UNIMPLEMENTED_ERRATA   = 1
-  HAS_GIC_V3_WITHOUT_IRM_FLAG_SUPPORT_ERRATA = 1
+  # 0: the KEP IRM stub assumes one core per cluster (Aff1 0..7, Aff0 0) and
+  # drops Windows' broadcast IPIs on MSM8996 (0x0/0x1/0x100/0x101): with more
+  # than one CPU the OS hangs at the boot spinner. The GIC-500 handles IRM.
+  HAS_GIC_V3_WITHOUT_IRM_FLAG_SUPPORT_ERRATA = 0
   HAS_PSCI_MEMPROTECT_FAILING_ERRATA         = 1
 
 !include QcomPkg/QcomPkg.dsc.inc

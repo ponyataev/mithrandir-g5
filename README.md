@@ -18,7 +18,7 @@ It is an overlay: the packages here are copied into a pinned Mu-Silicium tree
 | Display: GOP 1440×2560 XRGB8888 on the command-mode LG4946 panel, in UEFI **and after ExitBootServices** | ✅ |
 | ACPI for MSM8996 (MADT, GTDT, FADT, minimal DSDT) | ✅ |
 | **Windows PE ARM64 (ADK 22621) boots to its console** | ✅ |
-| Secondary CPUs in Windows (PSCI `CPU_ON` resets the board; WinPE runs with `onecpu`) | ❌ |
+| Secondary CPUs in Windows: 3 of 4 cores (the 4th refreshes the panel) | ✅ |
 | USB host / OTG: clocks, QUSB2 PHY PLL lock, DWC3 2.70a in host mode, xHCI in UEFI | ✅ |
 | USB OTG VBUS (5 V) — mouse and keyboard work in WinPE | ✅ |
 | Touch, GPU, Wi-Fi, audio, modem | ❌ |
@@ -76,7 +76,13 @@ ExitBootServices, which is how Windows' BasicDisplay output is visible.
 * Media on a FAT32 partition: `EFI/BOOT/BOOTAA64.EFI`, `EFI/Microsoft/Boot/{BCD,
   bootmgfw.efi,Resources/bootres.dll}`, `boot/boot.sdi`, `sources/boot.wim`.
 * Needed fixes: HLOS DDR ends at `0x17E4BFFFF` (the top 27 MB is a secure
-  carve-out); BCD `onecpu`/`numproc 1`; ACTLR_EL1 / AMCNTENSET0 kernel patches.
+  carve-out); ACTLR_EL1 / AMCNTENSET0 kernel patches.
+* SMP: the GIC-500 redistributors are `0x40000` apart (VLPI frames), not
+  `0x20000` — with the wrong MADT GICR addresses the board reset as soon as
+  Windows started a second core. Then the KEP "GICv3 without IRM" kernel patch
+  had to go: its stub assumes one core per cluster and dropped Windows'
+  broadcast IPIs on the 820 (`0x0/0x1/0x100/0x101`), which hung the boot spinner.
+  The GIC-500 handles IRM itself.
 * Windows 11 24H2+ will never run: it needs ARMv8.1, Kryo is ARMv8.0.
 
 ## USB host — where it stands

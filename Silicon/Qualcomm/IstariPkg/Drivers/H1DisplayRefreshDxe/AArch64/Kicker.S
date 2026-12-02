@@ -14,6 +14,11 @@
 //   0xC00FF310 if non-zero: 16 ASCII hex digits in the ramoops log to keep
 //   updated with the kick count (shows how long an OS ran before a reset),
 //   0xC00FF330 non-zero = paused.
+//   0xC00FF318 if non-zero: 33 chars in the log for an AP probe: GICR
+//   ISENABLER0 of cores 0x1 / 0x100, then their GICR_WAKER, then the kick
+//   count at which the OS set xHCI Run/Stop (hex).
+//   0xC00FF350 if non-zero: diagnostic OS watchdog deadline (kick count):
+//   pet the APSS WDT until then, disable it once xHCI runs (OS booted).
 //
 // Position independent; the DXE copies [H1KickerStart, H1KickerEnd) into
 // reserved memory.
@@ -21,6 +26,22 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 //
 #include <AsmMacroLib.h>
+
+
+// Write \val as 16 ASCII hex digits to [\dst] (scratch x19-x22, \dst advanced).
+.macro HEX16 val, dst
+  mov   x19, #60
+71:
+  lsr   x20, \val, x19
+  and   x20, x20, #0xF
+  cmp   x20, #10
+  add   x21, x20, #'0'
+  add   x22, x20, #('a' - 10)
+  csel  x20, x21, x22, lo
+  strb  w20, [\dst], #1
+  subs  x19, x19, #4
+  b.ge  71b
+.endm
 
 .text
 .p2align 4
@@ -62,6 +83,42 @@ ASM_PFX (H1KickerStart):
   subs  x19, x19, #4
   b.ge  7b
 6:
+  ldr   x18, [x16, #0x18]       // AP probe placeholder in the log (0 = off)
+  cbz   x18, 8f
+  ldr   x24, 22f                // GICR frame of MPIDR 0x1
+  ldr   x25, 23f                // GICR frame of MPIDR 0x100
+  add   x20, x24, #0x10, lsl #12
+  ldr   w21, [x20, #0x100]      // ISENABLER0 (SGI/PPI enables)
+  add   x20, x25, #0x10, lsl #12
+  ldr   w22, [x20, #0x100]
+  orr   x17, x22, x21, lsl #32
+  HEX16 x17, x18
+  add   x18, x18, #1            // skip the separator
+  ldr   w21, [x24, #0x14]       // GICR_WAKER
+  ldr   w22, [x25, #0x14]
+  orr   x17, x22, x21, lsl #32
+  HEX16 x17, x18
+  add   x18, x18, #1
+  ldr   x17, [x16, #0x58]       // kick count when the OS started xHCI
+  HEX16 x17, x18
+  ldr   x17, [x16]              // reload kick counter (x17 reused)
+8:
+  ldr   x26, [x16, #0x50]       // OS watchdog deadline (kick count), 0 = off
+  cbz   x26, 5f
+  ldr   x20, 24f                // xHCI USBCMD
+  ldr   w21, [x20]
+  tbz   w21, #0, 25f            // Run/Stop set: the OS got past the spinner
+  ldr   x20, 26f
+  str   wzr, [x20, #8]          // WDT0_EN = 0
+  str   x17, [x16, #0x58]
+  str   xzr, [x16, #0x50]
+  b     5f
+25:
+  cmp   x17, x26
+  b.hs  5f                      // past the deadline: stop petting, let it bite
+  ldr   x20, 26f
+  str   w7, [x20, #4]           // WDT0_RST = 1 (pet)
+5:
   mrs   x28, cntpct_el0         // wait for PP0/PP1 DONE
 2:
   ldr   w6, [x27, #4]
@@ -98,4 +155,8 @@ ASM_PFX (H1KickerStart):
 13: .quad 0xC00FF300
 19: .quad 0x00901010
 21: .quad 1920000               // 100 ms
+22: .quad 0x09C40000            // GICR MPIDR 0x1 (stride 0x40000)
+23: .quad 0x09C80000            // GICR MPIDR 0x100
+24: .quad 0x06A00020            // DWC3 xHCI USBCMD (CAPLENGTH 0x20)
+26: .quad 0x09830000            // APSS WDT0
 ASM_PFX (H1KickerEnd):

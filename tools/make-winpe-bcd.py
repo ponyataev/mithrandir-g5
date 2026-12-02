@@ -101,6 +101,8 @@ def main():
     if os.environ.get('WINPE_TESTSIGN'):
         el(ld, 0x16000049, REG_BINARY, b'\x01')             # testsigning
         el(ld, 0x16000048, REG_BINARY, b'\x01')             # nointegritychecks
+    if os.environ.get('WINPE_NUMPROC'):
+        el(ld, 0x25000061, REG_BINARY, struct.pack('<Q', int(os.environ['WINPE_NUMPROC'])))  # numproc n
     if os.environ.get('WINPE_ONECPU'):
         el(ld, 0x26000060, REG_BINARY, b'\x01')             # onecpu (boot processor only)
         el(ld, 0x25000061, REG_BINARY, struct.pack('<Q', 1)) # numproc 1

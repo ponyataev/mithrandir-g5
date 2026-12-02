@@ -67,7 +67,7 @@ CpuOnTestEntry (
           CurEl >> 2, Psci (PSCI_VERSION, 0, 0, 0), Psci (PSCI_FEATURES, 0xC4000001, 0, 0),
           Psci (PSCI_FEATURES, PSCI_CPU_ON, 0, 0)));
 
-  for (Index = 0; Index < 4; Index++) {
+  for (Index = 0; Index < 8; Index++) {
     UINT64  Typer = MmioRead64 (GICR_BASE + Index * 0x20000 + 0x8);
     DEBUG ((DEBUG_ERROR, "CpuOnTest: GICR frame %u @0x%lx TYPER=0x%016lx (affinity 0x%x%s)\n",
             Index, GICR_BASE + Index * 0x20000, Typer, (UINT32)(Typer >> 32), (Typer & BIT4) ? ", last" : ""));
